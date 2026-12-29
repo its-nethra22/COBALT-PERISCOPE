@@ -6,7 +6,7 @@ window.COBALT_LEVELS = [
     brief: "Align P1 and P2 to power the hazard corridor, collect a sync pad if needed, and reach the exit.",
     visibility: 1.0,
     torpedoes: 6,
-    moves: 24,
+    moves: 32,
     playerStart: { col: 1, row: 5, dir: "RIGHT" },
     grid: [
       "#########",
@@ -22,8 +22,8 @@ window.COBALT_LEVELS = [
       { id: "P2", col: 4, row: 1, dir: "RIGHT" }
     ],
     sentries: [
-      { route: [{ col: 2, row: 3 }, { col: 2, row: 4 }], interval: 1.35 },
-      { route: [{ col: 6, row: 3 }, { col: 6, row: 4 }], interval: 1.35 }
+      { route: [{ col: 2, row: 3 }, { col: 2, row: 4 }], interval: 1.8 },
+      { route: [{ col: 6, row: 3 }, { col: 6, row: 4 }], interval: 1.8 }
     ],
     ships: [
       { type: "freighter", bearing: 35, distance: 0.72, speed: 4.5, hp: 1 },
@@ -36,7 +36,7 @@ window.COBALT_LEVELS = [
     brief: "3 periscope nodes, 1 crystal reflector, and magnetic tremors every 14s. Realign prisms to keep routes powered.",
     visibility: 0.92,
     torpedoes: 7,
-    moves: 18,
+    moves: 26,
     playerStart: { col: 1, row: 6, dir: "RIGHT" },
     grid: [
       "###########",
@@ -54,10 +54,10 @@ window.COBALT_LEVELS = [
       { id: "P3", col: 5, row: 3, dir: "DOWN" }
     ],
     sentries: [
-      { route: [{ col: 2, row: 2 }, { col: 2, row: 3 }], interval: 1.05 },
-      { route: [{ col: 6, row: 2 }, { col: 7, row: 2 }], interval: 1.05 },
-      { route: [{ col: 3, row: 6 }, { col: 4, row: 6 }], interval: 1.1 },
-      { route: [{ col: 7, row: 4 }, { col: 7, row: 5 }], interval: 1.0 }
+      { route: [{ col: 2, row: 2 }, { col: 2, row: 3 }], interval: 1.45 },
+      { route: [{ col: 6, row: 2 }, { col: 7, row: 2 }], interval: 1.45 },
+      { route: [{ col: 3, row: 6 }, { col: 4, row: 6 }], interval: 1.45 },
+      { route: [{ col: 7, row: 4 }, { col: 7, row: 5 }], interval: 1.45 }
     ],
     ships: [
       { type: "freighter", bearing: 80, distance: 0.7, speed: 5.0, hp: 1 },
@@ -71,7 +71,7 @@ window.COBALT_LEVELS = [
     brief: "4 nodes, 4 crystal reflectors, 5 sentries, tremors every 10s, and surges every 12s. Power receptor R before exiting.",
     visibility: 0.55,
     torpedoes: 8,
-    moves: 15,
+    moves: 22,
     playerStart: { col: 1, row: 7, dir: "RIGHT" },
     grid: [
       "############",
@@ -91,11 +91,11 @@ window.COBALT_LEVELS = [
       { id: "P4", col: 5, row: 5, dir: "RIGHT" }
     ],
     sentries: [
-      { route: [{ col: 2, row: 2 }, { col: 2, row: 3 }], interval: 0.85 },
-      { route: [{ col: 6, row: 2 }, { col: 7, row: 2 }], interval: 0.85 },
-      { route: [{ col: 3, row: 4 }, { col: 3, row: 5 }], interval: 0.9 },
-      { route: [{ col: 7, row: 4 }, { col: 7, row: 5 }], interval: 0.85 },
-      { route: [{ col: 5, row: 7 }, { col: 6, row: 7 }], interval: 0.8 }
+      { route: [{ col: 2, row: 2 }, { col: 2, row: 3 }], interval: 1.25 },
+      { route: [{ col: 6, row: 2 }, { col: 7, row: 2 }], interval: 1.25 },
+      { route: [{ col: 3, row: 4 }, { col: 3, row: 5 }], interval: 1.25 },
+      { route: [{ col: 7, row: 4 }, { col: 7, row: 5 }], interval: 1.25 },
+      { route: [{ col: 5, row: 7 }, { col: 6, row: 7 }], interval: 1.25 }
     ],
     ships: [
       { type: "destroyer", bearing: 45, distance: 0.65, speed: 8.2, hp: 2 },

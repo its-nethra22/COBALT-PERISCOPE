@@ -52,8 +52,8 @@
   let shakeTimer = 0;
   let surgeTimer = 0;
   let surgeActiveTimer = 0;
-  const SURGE_INTERVAL = 12;
-  const SURGE_DURATION = 3.5;
+  const SURGE_INTERVAL = 18;
+  const SURGE_DURATION = 2.0;
 
   const SCREEN = {
     TITLE: "TITLE",
@@ -208,7 +208,7 @@
     depthCharges = [];
     particles = [];
     floatingFeedbacks = [];
-    tremorTimer = currentLevelIndex === 1 ? 14 : currentLevelIndex >= 2 ? 10 : 0;
+    tremorTimer = currentLevelIndex === 1 ? 22 : currentLevelIndex >= 2 ? 18 : 0;
     tremorWarningTimer = 0;
     shakeTimer = 0;
     surgeTimer = currentLevelIndex >= 2 ? SURGE_INTERVAL : 0;
@@ -469,7 +469,7 @@
     if (currentLevelIndex >= 1) {
       tremorTimer -= dt;
       if (tremorTimer <= 0) {
-        const interval = currentLevelIndex === 1 ? 14 : 10;
+        const interval = currentLevelIndex === 1 ? 22 : 18;
         tremorTimer = interval;
         tremorWarningTimer = 2.5;
         if (settings.tremorShake) shakeTimer = 0.45;
