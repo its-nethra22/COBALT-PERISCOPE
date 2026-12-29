@@ -46,6 +46,9 @@
   let maxMoves = 24;
   let movesRemaining = 24;
   let floatingFeedbacks = [];
+  let tremorTimer = 0;
+  let tremorWarningTimer = 0;
+  let shakeTimer = 0;
 
   const SCREEN = {
     TITLE: "TITLE",
@@ -162,6 +165,9 @@
     depthCharges = [];
     particles = [];
     floatingFeedbacks = [];
+    tremorTimer = currentLevelIndex === 1 ? 14 : currentLevelIndex >= 2 ? 10 : 0;
+    tremorWarningTimer = 0;
+    shakeTimer = 0;
     updateHUD();
   }
 
@@ -346,6 +352,26 @@
     gridPlayer.update(dt);
     periscopeNodes.update(dt);
     periscopeNodes.computeBeams(gridEngine);
+
+    // Magnetic ore tremors (Level 2: every 14s, Level 3+: every 10s)
+    if (currentLevelIndex >= 1) {
+      tremorTimer -= dt;
+      if (tremorTimer <= 0) {
+        const interval = currentLevelIndex === 1 ? 14 : 10;
+        tremorTimer = interval;
+        tremorWarningTimer = 2.5;
+        shakeTimer = 0.45;
+        const candidates = periscopeNodes.nodes.filter((n) => n.id !== "P1");
+        if (candidates.length > 0) {
+          const target = candidates[Math.floor(Math.random() * candidates.length)];
+          periscopeNodes.rotateNode(target.id, 1);
+        }
+        audio.playHit();
+        updateHUD();
+      }
+    }
+    if (tremorWarningTimer > 0) tremorWarningTimer -= dt;
+    if (shakeTimer > 0) shakeTimer -= dt;
     sentryManager.update(dt);
     if (sentryManager.checkCollision(gridPlayer.col, gridPlayer.row)) {
       audio.playHit();
@@ -499,7 +525,9 @@
       hudPrismDir.textContent = "CLEAR";
     }
 
-    if (player.detection >= 60) {
+    if (tremorWarningTimer > 0) {
+      hudMagnetic.textContent = "TREMOR!";
+    } else if (player.detection >= 60) {
       hudMagnetic.textContent = "LOCKED";
     } else if (player.sonarTimer > 0 || player.detection >= 25) {
       hudMagnetic.textContent = "ACTIVE";
@@ -516,6 +544,12 @@
     const radius = Math.min(w, h) * 0.43;
 
     ctx.clearRect(0, 0, w, h);
+
+    ctx.save();
+    if (shakeTimer > 0) {
+      const mag = 6 * (shakeTimer / 0.45);
+      ctx.translate((Math.random() - 0.5) * mag * 2, (Math.random() - 0.5) * mag * 2);
+    }
 
     // Outer dark navy sci-fi background with subtle grid lines
     const bgGrad = ctx.createRadialGradient(cx, cy, radius * 0.2, cx, cy, Math.max(w, h) * 0.75);
@@ -705,6 +739,15 @@
       ctx.fillText(fb.text, fb.x, fb.y);
       ctx.restore();
     }
+
+    if (tremorWarningTimer > 0) {
+      ctx.fillStyle = "rgba(255, 176, 32, 0.92)";
+      ctx.font = "bold 14px Consolas, monospace";
+      ctx.textAlign = "center";
+      ctx.fillText("MAGNETIC TREMOR — REALIGN PRISMS", cx, 32);
+    }
+
+    ctx.restore();
   }
 
   function loop(timestamp) {
