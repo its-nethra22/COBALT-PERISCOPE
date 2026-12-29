@@ -29,6 +29,7 @@
   const hudPrismCount = document.getElementById("hud-prism-count");
   const hudPrismDir = document.getElementById("hud-prism-dir");
   const hudMagnetic = document.getElementById("hud-magnetic");
+  const touchControls = document.getElementById("touch-controls");
 
   const audio = new window.CobaltAudio();
   const levels = window.COBALT_LEVELS;
@@ -1055,8 +1056,62 @@
   });
 
   btnSubpanelBack.addEventListener("click", () => {
-    ScreenManager.go(SCREEN.TITLE);
+    function syncTouchControls() {
+    const isMobile = window.matchMedia("(max-width: 768px)").matches;
+    touchControls.classList.toggle("hidden", !(settings.onScreenControls || isMobile));
+  }
+
+  touchControls.querySelectorAll(".pad-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      if (currentScreen !== SCREEN.GAMEPLAY) return;
+      const dx = Number(btn.getAttribute("data-dx"));
+      const dy = Number(btn.getAttribute("data-dy"));
+      if (gridPlayer.move(dx, dy, gridEngine)) {
+        movesRemaining = Math.max(0, movesRemaining - 1);
+        updateHUD();
+      }
+    });
   });
+
+  touchControls.querySelectorAll(".prism-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      if (currentScreen !== SCREEN.GAMEPLAY) return;
+      periscopeNodes.rotateNode(btn.getAttribute("data-prism"), 1);
+    });
+  });
+
+  window.addEventListener("resize", syncTouchControls);
+  syncTouchControls();
+
+  ScreenManager.go(SCREEN.TITLE);
+  });
+
+  function syncTouchControls() {
+    const isMobile = window.matchMedia("(max-width: 768px)").matches;
+    touchControls.classList.toggle("hidden", !(settings.onScreenControls || isMobile));
+  }
+
+  touchControls.querySelectorAll(".pad-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      if (currentScreen !== SCREEN.GAMEPLAY) return;
+      const dx = Number(btn.getAttribute("data-dx"));
+      const dy = Number(btn.getAttribute("data-dy"));
+      if (gridPlayer.move(dx, dy, gridEngine)) {
+        movesRemaining = Math.max(0, movesRemaining - 1);
+        updateHUD();
+      }
+    });
+  });
+
+  touchControls.querySelectorAll(".prism-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      if (currentScreen !== SCREEN.GAMEPLAY) return;
+      periscopeNodes.rotateNode(btn.getAttribute("data-prism"), 1);
+    });
+  });
+
+  window.addEventListener("resize", syncTouchControls);
+  syncTouchControls();
 
   ScreenManager.go(SCREEN.TITLE);
   syncSoundButtons();

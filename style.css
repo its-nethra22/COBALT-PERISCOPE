@@ -374,6 +374,78 @@ kbd {
   to { opacity: 1; }
 }
 
+.touch-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 14px;
+  background: rgba(6, 16, 32, 0.88);
+  border: 1px solid rgba(56, 232, 255, 0.35);
+  border-radius: 10px;
+}
+
+.touch-controls.hidden {
+  display: none;
+}
+
+.dpad {
+  display: grid;
+  grid-template-columns: repeat(3, 38px);
+  grid-template-rows: repeat(2, 34px);
+  gap: 4px;
+}
+
+.pad-btn,
+.prism-btn {
+  background: rgba(29, 111, 232, 0.22);
+  color: var(--cyan-glow);
+  border: 1px solid rgba(56, 232, 255, 0.45);
+  border-radius: 6px;
+  font-weight: 700;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.pad-btn:active,
+.prism-btn:active {
+  background: rgba(56, 232, 255, 0.35);
+}
+
+.pad-btn.up { grid-column: 2; grid-row: 1; }
+.pad-btn.left { grid-column: 1; grid-row: 2; }
+.pad-btn.down { grid-column: 2; grid-row: 2; }
+.pad-btn.right { grid-column: 3; grid-row: 2; }
+
+.prism-quick {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.prism-btn {
+  padding: 8px 10px;
+  font-size: 0.78rem;
+  font-family: "Consolas", monospace;
+}
+
+@media (max-width: 768px) {
+  #app {
+    padding: 8px;
+    gap: 8px;
+  }
+  .brand h1 {
+    font-size: 0.82rem;
+  }
+  .bottom-bar {
+    font-size: 0.72rem;
+    padding: 6px 10px;
+  }
+  .touch-controls.auto-mobile {
+    display: flex;
+  }
+}
+
 .bottom-bar {
   font-size: 0.82rem;
   letter-spacing: 0.08em;
