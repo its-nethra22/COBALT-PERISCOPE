@@ -83,7 +83,7 @@
       return this.tiles[row][col];
     }
 
-    render(ctx, time = 0) {
+    render(ctx, time = 0, illuminatedTiles = null) {
       const s = this.tileSize;
       for (let r = 0; r < this.rows; r++) {
         for (let c = 0; c < this.cols; c++) {
@@ -124,25 +124,40 @@
             ctx.fillRect(x + rOff, y + s - rOff - 2, 2, 2);
             ctx.fillRect(x + s - rOff - 2, y + s - rOff - 2, 2, 2);
           } else if (tile.type === TILE.HAZARD) {
-            // Red hazard stripes
-            ctx.save();
-            ctx.beginPath();
-            ctx.rect(x + 2, y + 2, s - 4, s - 4);
-            ctx.clip();
-            ctx.fillStyle = "rgba(255, 59, 82, 0.18)";
-            ctx.fillRect(x + 2, y + 2, s - 4, s - 4);
-            ctx.strokeStyle = "rgba(255, 71, 87, 0.78)";
-            ctx.lineWidth = Math.max(3, s * 0.1);
-            for (let i = -s; i < s * 2; i += Math.max(8, s * 0.24)) {
+            const isSafe = illuminatedTiles && illuminatedTiles.has(`${c},${r}`);
+            if (isSafe) {
+              // Beam-lit hazard becomes glowing cobalt-blue safe corridor
+              ctx.save();
+              ctx.shadowColor = "rgba(56, 232, 255, 0.65)";
+              ctx.shadowBlur = 10;
+              ctx.fillStyle = "rgba(29, 111, 232, 0.35)";
+              ctx.fillRect(x + 2, y + 2, s - 4, s - 4);
+              ctx.strokeStyle = "#38e8ff";
+              ctx.lineWidth = 1.5;
+              ctx.strokeRect(x + 2.5, y + 2.5, s - 5, s - 5);
+              ctx.restore();
+            } else {
+              // Unpowered volatile hazard pulses red
+              const pulse = 0.55 + 0.45 * Math.sin(time * 5);
+              ctx.save();
               ctx.beginPath();
-              ctx.moveTo(x + i, y + s);
-              ctx.lineTo(x + i + s, y);
-              ctx.stroke();
+              ctx.rect(x + 2, y + 2, s - 4, s - 4);
+              ctx.clip();
+              ctx.fillStyle = `rgba(255, 59, 82, ${0.14 + 0.14 * pulse})`;
+              ctx.fillRect(x + 2, y + 2, s - 4, s - 4);
+              ctx.strokeStyle = `rgba(255, 71, 87, ${0.5 + 0.45 * pulse})`;
+              ctx.lineWidth = Math.max(3, s * 0.1);
+              for (let i = -s; i < s * 2; i += Math.max(8, s * 0.24)) {
+                ctx.beginPath();
+                ctx.moveTo(x + i, y + s);
+                ctx.lineTo(x + i + s, y);
+                ctx.stroke();
+              }
+              ctx.restore();
+              ctx.strokeStyle = `rgba(255, 71, 87, ${0.65 + 0.35 * pulse})`;
+              ctx.lineWidth = 1.5;
+              ctx.strokeRect(x + 2.5, y + 2.5, s - 5, s - 5);
             }
-            ctx.restore();
-            ctx.strokeStyle = "#ff4757";
-            ctx.lineWidth = 1.5;
-            ctx.strokeRect(x + 2.5, y + 2.5, s - 5, s - 5);
           } else if (tile.type === TILE.PERISCOPE) {
             const pulse = 0.75 + 0.25 * Math.sin(time * 3);
             ctx.save();

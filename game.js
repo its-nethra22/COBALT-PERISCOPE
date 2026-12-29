@@ -300,6 +300,15 @@
         if (gridPlayer.move(dx, dy, gridEngine)) {
           movesRemaining = Math.max(0, movesRemaining - 1);
           updateHUD();
+          const steppedTile = gridEngine.getTile(gridPlayer.col, gridPlayer.row);
+          if (steppedTile && steppedTile.type === window.COBALT_TILE.HAZARD && !periscopeNodes.isIlluminated(gridPlayer.col, gridPlayer.row)) {
+            audio.playHit();
+            ScreenManager.go(SCREEN.FAILURE, {
+              title: "HAZARD CORRIDOR BREACH",
+              desc: "Entered an unpowered volatile hazard corridor."
+            });
+            return;
+          }
           if (movesRemaining <= 0 && ships.length > 0) {
             ScreenManager.go(SCREEN.FAILURE, {
               title: "OUT OF MOVES",
