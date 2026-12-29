@@ -31,6 +31,10 @@
 
   const audio = new window.CobaltAudio();
   const levels = window.COBALT_LEVELS;
+  const gridEngine = new window.CobaltGridEngine();
+  const gridPlayer = new window.CobaltPlayer(1, 1, "RIGHT");
+  let moveCooldown = 0;
+  const MOVE_COOLDOWN_TIME = 0.14;
 
   const SCREEN = {
     TITLE: "TITLE",
@@ -270,6 +274,23 @@
     }
 
     if (currentScreen !== SCREEN.GAMEPLAY) return;
+
+    // Grid movement with input cooldown (one tile per valid step)
+    if (moveCooldown > 0) moveCooldown -= dt;
+    if (moveCooldown <= 0 && gridEngine.rows > 0) {
+      let dx = 0;
+      let dy = 0;
+      if (keys["KeyW"] || keys["ArrowUp"]) dy = -1;
+      else if (keys["KeyS"] || keys["ArrowDown"]) dy = 1;
+      else if (keys["KeyA"] || keys["ArrowLeft"]) dx = -1;
+      else if (keys["KeyD"] || keys["ArrowRight"]) dx = 1;
+
+      if (dx !== 0 || dy !== 0) {
+        gridPlayer.move(dx, dy, gridEngine);
+        moveCooldown = MOVE_COOLDOWN_TIME;
+      }
+    }
+    gridPlayer.update(dt);
 
     // Controls
     const turnSpeed = 58 * turnSensitivity;
@@ -610,10 +631,13 @@
   }
 
   // Event listeners
+  const PREVENT_SCROLL_KEYS = new Set(["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"]);
   window.addEventListener("keydown", (e) => {
+    if (PREVENT_SCROLL_KEYS.has(e.code) && currentScreen === SCREEN.GAMEPLAY) {
+      e.preventDefault();
+    }
     keys[e.code] = true;
     if (e.code === "Space") {
-      e.preventDefault();
       fireTorpedo();
     } else if (e.code === "KeyE") {
       triggerSonar();
