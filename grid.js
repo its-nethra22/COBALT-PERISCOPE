@@ -340,7 +340,12 @@
     constructor(defs = []) {
       this.nodes = [];
       this.beams = [];
+      this.illuminatedTiles = new Set();
       if (defs.length > 0) this.load(defs);
+    }
+
+    isIlluminated(col, row) {
+      return this.illuminatedTiles.has(`${col},${row}`);
     }
 
     load(defs) {
@@ -380,11 +385,13 @@
 
     computeBeams(grid) {
       this.beams = [];
+      this.illuminatedTiles.clear();
       for (const n of this.nodes) n.active = n.id === "P1";
 
       const p1 = this.nodes.find((n) => n.id === "P1");
       if (!p1) return this.beams;
 
+      this.illuminatedTiles.add(`${p1.col},${p1.row}`);
       const visited = new Set();
       let current = p1;
 
@@ -409,6 +416,8 @@
             });
             break;
           }
+
+          this.illuminatedTiles.add(`${c},${r}`);
 
           const hitNode = this.nodes.find((n) => n.col === c && n.row === r && n.id !== current.id);
           if (hitNode) {
@@ -438,6 +447,16 @@
     }
 
     render(ctx, grid, time = 0) {
+      // Highlight illuminated tiles
+      ctx.save();
+      ctx.fillStyle = "rgba(56, 232, 255, 0.12)";
+      for (const key of this.illuminatedTiles) {
+        const [col, row] = key.split(",").map(Number);
+        const { x, y, size } = grid.gridToScreen(col, row);
+        ctx.fillRect(x + 2, y + 2, size - 4, size - 4);
+      }
+      ctx.restore();
+
       // Draw cobalt beams
       ctx.save();
       ctx.shadowColor = "rgba(56, 232, 255, 0.85)";
