@@ -385,6 +385,34 @@
                 y: pos.cy - 14,
                 life: 1.3
               });
+            } else {
+              if (!progress.completed.includes(currentLevelIndex)) {
+                progress.completed.push(currentLevelIndex);
+              }
+              const movesUsed = Math.max(0, maxMoves - movesRemaining);
+              const prevBest = progress.bestMoves[currentLevelIndex];
+              if (prevBest === undefined || movesUsed < prevBest) {
+                progress.bestMoves[currentLevelIndex] = movesUsed;
+              }
+              if (currentLevelIndex + 1 < levels.length && currentLevelIndex + 1 > progress.highestUnlocked) {
+                progress.highestUnlocked = currentLevelIndex + 1;
+              }
+              saveProgress();
+              if (currentLevelIndex + 1 < levels.length) {
+                const nextLvl = levels[currentLevelIndex + 1];
+                ScreenManager.go(SCREEN.VICTORY, {
+                  title: "SECTOR CLEARED",
+                  desc: `${nextLvl.name}: ${nextLvl.brief}`,
+                  hasNext: true
+                });
+              } else {
+                ScreenManager.go(SCREEN.VICTORY, {
+                  title: "MISSION ACCOMPLISHED",
+                  desc: "All sectors secured!",
+                  hasNext: false
+                });
+              }
+              return;
             }
           }
           if (steppedTile && steppedTile.type === window.COBALT_TILE.HAZARD && !periscopeNodes.isIlluminated(gridPlayer.col, gridPlayer.row)) {
@@ -671,6 +699,14 @@
       ctx.beginPath();
       ctx.arc(ap.x, ap.y, ap.r, 0, Math.PI * 2);
       ctx.fill();
+    }
+
+    // Render Grid Engine, Periscope Nodes, Sentries, and Player
+    if (gridEngine.rows > 0) {
+      gridEngine.render(ctx, waveOffset, periscopeNodes.illuminatedTiles);
+      periscopeNodes.render(ctx, gridEngine, waveOffset);
+      sentryManager.render(ctx, gridEngine, waveOffset);
+      gridPlayer.render(ctx, gridEngine, waveOffset);
     }
 
     // Clip to circular periscope viewport
