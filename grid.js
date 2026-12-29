@@ -457,23 +457,58 @@
       }
       ctx.restore();
 
-      // Draw cobalt beams
-      ctx.save();
-      ctx.shadowColor = "rgba(56, 232, 255, 0.85)";
-      ctx.shadowBlur = 12;
-      ctx.strokeStyle = "#38e8ff";
-      ctx.lineWidth = 3;
+      // Draw multi-layered cobalt beams (cobalt outer -> cyan glow -> white core)
       for (const b of this.beams) {
         const from = grid.gridToScreen(b.fromCol, b.fromRow);
         const to = grid.gridToScreen(b.toCol, b.toRow);
+
+        ctx.save();
+        // 1. Cobalt outer lighting
+        ctx.shadowColor = "rgba(29, 111, 232, 0.9)";
+        ctx.shadowBlur = 18;
+        ctx.strokeStyle = "rgba(29, 111, 232, 0.75)";
+        ctx.lineWidth = 9;
+        ctx.lineCap = "round";
         ctx.beginPath();
         ctx.moveTo(from.cx, from.cy);
         ctx.lineTo(to.cx, to.cy);
         ctx.stroke();
-      }
-      ctx.restore();
 
-      // Draw P1..P4 nodes with rotation animation
+        // 2. Cyan glow
+        ctx.shadowColor = "rgba(56, 232, 255, 0.95)";
+        ctx.shadowBlur = 10;
+        ctx.strokeStyle = "#38e8ff";
+        ctx.lineWidth = 4.5;
+        ctx.stroke();
+
+        // 3. Bright white core
+        ctx.shadowBlur = 0;
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+
+        // Animated energy particles along beam
+        for (let i = 0; i < 3; i++) {
+          const t = ((time * 1.4 + i / 3) % 1);
+          const px = from.cx + (to.cx - from.cx) * t;
+          const py = from.cy + (to.cy - from.cy) * t;
+          ctx.fillStyle = "#ffffff";
+          ctx.beginPath();
+          ctx.arc(px, py, 2.4, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Glowing reflection / impact point
+        ctx.shadowColor = "rgba(56, 232, 255, 0.95)";
+        ctx.shadowBlur = 14;
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.arc(to.cx, to.cy, 4.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Draw P1..P4 nodes (visually distinguish connected vs disconnected)
       for (const n of this.nodes) {
         const { cx, cy, size } = grid.gridToScreen(n.col, n.row);
         const r = size * 0.28;
@@ -481,24 +516,32 @@
         ctx.translate(cx, cy);
         ctx.rotate(n.angle);
 
-        ctx.shadowColor = n.active ? "rgba(56, 232, 255, 0.8)" : "rgba(77, 163, 255, 0.35)";
-        ctx.shadowBlur = n.active ? 14 : 6;
-        ctx.fillStyle = n.active ? "#1d6fe8" : "#0e294d";
+        if (n.active) {
+          ctx.shadowColor = "rgba(56, 232, 255, 0.9)";
+          ctx.shadowBlur = 16;
+          ctx.fillStyle = "#1d6fe8";
+        } else {
+          ctx.shadowBlur = 0;
+          ctx.fillStyle = "#08172b";
+        }
+
         ctx.beginPath();
         ctx.arc(0, 0, r, 0, Math.PI * 2);
         ctx.fill();
 
-        ctx.strokeStyle = n.active ? "#38e8ff" : "#4da3ff";
-        ctx.lineWidth = 2;
+        if (!n.active) ctx.setLineDash([4, 3]);
+        ctx.strokeStyle = n.active ? "#38e8ff" : "#4a6583";
+        ctx.lineWidth = n.active ? 2.5 : 1.5;
         ctx.stroke();
+        ctx.setLineDash([]);
 
         // Emitter barrel
-        ctx.fillStyle = "#38e8ff";
+        ctx.fillStyle = n.active ? "#38e8ff" : "#4a6583";
         ctx.fillRect(0, -3, r + 6, 6);
         ctx.restore();
 
         // Node label
-        ctx.fillStyle = "#d9ecff";
+        ctx.fillStyle = n.active ? "#ffffff" : "#7da0c4";
         ctx.font = "bold 10px Consolas, monospace";
         ctx.textAlign = "center";
         ctx.fillText(n.id, cx, cy + size * 0.44);
