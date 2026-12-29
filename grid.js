@@ -328,7 +328,162 @@
     }
   }
 
+  const DIR_VEC = {
+    UP: { dx: 0, dy: -1, angle: -Math.PI / 2 },
+    RIGHT: { dx: 1, dy: 0, angle: 0 },
+    DOWN: { dx: 0, dy: 1, angle: Math.PI / 2 },
+    LEFT: { dx: -1, dy: 0, angle: Math.PI }
+  };
+  const DIR_ORDER = ["UP", "RIGHT", "DOWN", "LEFT"];
+
+  class CobaltPeriscopeNodes {
+    constructor(defs = []) {
+      this.nodes = [];
+      this.beams = [];
+      if (defs.length > 0) this.load(defs);
+    }
+
+    load(defs) {
+      this.nodes = defs.map((d) => {
+        const dir = d.dir || "RIGHT";
+        const ang = DIR_VEC[dir].angle;
+        return {
+          id: d.id,
+          col: d.col,
+          row: d.row,
+          dir,
+          angle: ang,
+          targetAngle: ang,
+          active: d.id === "P1"
+        };
+      });
+    }
+
+    rotateNode(id) {
+      const node = this.nodes.find((n) => n.id === id);
+      if (!node) return;
+      const idx = DIR_ORDER.indexOf(node.dir);
+      node.dir = DIR_ORDER[(idx + 1) % DIR_ORDER.length];
+      node.targetAngle += Math.PI / 2;
+    }
+
+    update(dt) {
+      for (const n of this.nodes) {
+        n.angle += (n.targetAngle - n.angle) * Math.min(1, dt * 12);
+      }
+    }
+
+    computeBeams(grid) {
+      this.beams = [];
+      for (const n of this.nodes) n.active = n.id === "P1";
+
+      const p1 = this.nodes.find((n) => n.id === "P1");
+      if (!p1) return this.beams;
+
+      const visited = new Set();
+      let current = p1;
+
+      while (current) {
+        const key = `${current.id}:${current.dir}`;
+        if (visited.has(key)) break;
+        visited.add(key);
+
+        const vec = DIR_VEC[current.dir];
+        let c = current.col + vec.dx;
+        let r = current.row + vec.dy;
+        let nextNode = null;
+
+        while (true) {
+          const tile = grid.getTile(c, r);
+          if (!tile || tile.type === TILE.WALL) {
+            this.beams.push({
+              fromCol: current.col,
+              fromRow: current.row,
+              toCol: c - vec.dx,
+              toRow: r - vec.dy
+            });
+            break;
+          }
+
+          const hitNode = this.nodes.find((n) => n.col === c && n.row === r && n.id !== current.id);
+          if (hitNode) {
+            const hitVec = DIR_VEC[hitNode.dir];
+            const isOpposite = hitVec.dx === -vec.dx && hitVec.dy === -vec.dy;
+            this.beams.push({
+              fromCol: current.col,
+              fromRow: current.row,
+              toCol: hitNode.col,
+              toRow: hitNode.row
+            });
+            if (!isOpposite) {
+              hitNode.active = true;
+              nextNode = hitNode;
+            }
+            break;
+          }
+
+          c += vec.dx;
+          r += vec.dy;
+        }
+
+        current = nextNode;
+      }
+
+      return this.beams;
+    }
+
+    render(ctx, grid, time = 0) {
+      // Draw cobalt beams
+      ctx.save();
+      ctx.shadowColor = "rgba(56, 232, 255, 0.85)";
+      ctx.shadowBlur = 12;
+      ctx.strokeStyle = "#38e8ff";
+      ctx.lineWidth = 3;
+      for (const b of this.beams) {
+        const from = grid.gridToScreen(b.fromCol, b.fromRow);
+        const to = grid.gridToScreen(b.toCol, b.toRow);
+        ctx.beginPath();
+        ctx.moveTo(from.cx, from.cy);
+        ctx.lineTo(to.cx, to.cy);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // Draw P1..P4 nodes with rotation animation
+      for (const n of this.nodes) {
+        const { cx, cy, size } = grid.gridToScreen(n.col, n.row);
+        const r = size * 0.28;
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(n.angle);
+
+        ctx.shadowColor = n.active ? "rgba(56, 232, 255, 0.8)" : "rgba(77, 163, 255, 0.35)";
+        ctx.shadowBlur = n.active ? 14 : 6;
+        ctx.fillStyle = n.active ? "#1d6fe8" : "#0e294d";
+        ctx.beginPath();
+        ctx.arc(0, 0, r, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = n.active ? "#38e8ff" : "#4da3ff";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        // Emitter barrel
+        ctx.fillStyle = "#38e8ff";
+        ctx.fillRect(0, -3, r + 6, 6);
+        ctx.restore();
+
+        // Node label
+        ctx.fillStyle = "#d9ecff";
+        ctx.font = "bold 10px Consolas, monospace";
+        ctx.textAlign = "center";
+        ctx.fillText(n.id, cx, cy + size * 0.44);
+      }
+    }
+  }
+
   window.COBALT_TILE = TILE;
   window.CobaltGridEngine = CobaltGridEngine;
   window.CobaltPlayer = CobaltPlayer;
+  window.CobaltPeriscopeNodes = CobaltPeriscopeNodes;
 })();
