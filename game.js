@@ -25,6 +25,7 @@
   const hudLevel = document.getElementById("hud-level");
   const hudCoords = document.getElementById("hud-coords");
   const hudMoves = document.getElementById("hud-moves");
+  const hudMoveBar = document.getElementById("hud-move-bar");
   const hudPrismCount = document.getElementById("hud-prism-count");
   const hudPrismDir = document.getElementById("hud-prism-dir");
   const hudMagnetic = document.getElementById("hud-magnetic");
@@ -35,6 +36,8 @@
   const gridPlayer = new window.CobaltPlayer(1, 1, "RIGHT");
   let moveCooldown = 0;
   const MOVE_COOLDOWN_TIME = 0.14;
+  let maxMoves = 24;
+  let movesRemaining = 24;
 
   const SCREEN = {
     TITLE: "TITLE",
@@ -132,6 +135,8 @@
     player.sonarCooldown = 0;
     player.detection = 0;
     player.reloadTimer = 0;
+    maxMoves = lvl.moves || 24;
+    movesRemaining = maxMoves;
 
     ships = lvl.ships.map((s, i) => ({
       id: i,
@@ -286,7 +291,17 @@
       else if (keys["KeyD"] || keys["ArrowRight"]) dx = 1;
 
       if (dx !== 0 || dy !== 0) {
-        gridPlayer.move(dx, dy, gridEngine);
+        if (gridPlayer.move(dx, dy, gridEngine)) {
+          movesRemaining = Math.max(0, movesRemaining - 1);
+          updateHUD();
+          if (movesRemaining <= 0 && ships.length > 0) {
+            ScreenManager.go(SCREEN.FAILURE, {
+              title: "OUT OF MOVES",
+              desc: "Move budget exhausted before completing the sector."
+            });
+            return;
+          }
+        }
         moveCooldown = MOVE_COOLDOWN_TIME;
       }
     }
@@ -415,7 +430,10 @@
   function updateHUD() {
     hudLevel.textContent = `${currentLevelIndex + 1} / ${levels.length}`;
     hudCoords.textContent = `${String(Math.round(player.bearing)).padStart(3, "0")}°, ${Math.round(player.depth)}m`;
-    hudMoves.textContent = String(player.torpedoes);
+    hudMoves.textContent = `${movesRemaining} / ${maxMoves}`;
+    const movePct = Math.max(0, Math.min(100, (movesRemaining / maxMoves) * 100));
+    hudMoveBar.style.width = `${movePct}%`;
+    hudMoveBar.classList.toggle("low", movesRemaining <= Math.max(5, Math.floor(maxMoves * 0.25)));
     hudPrismCount.textContent = String(ships.length);
 
     if (ships.length > 0) {
