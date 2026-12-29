@@ -32,10 +32,33 @@ window.COBALT_LEVELS = [
   },
   {
     id: 2,
-    name: "SECTOR 02 — IRON CONVOY",
-    brief: "A destroyer escorting two freighters. Dive below 20m if the destroyer's searchlight locks on.",
+    name: "SECTOR 02 — MAGNETIC MINE",
+    brief: "3 periscope nodes, 1 crystal reflector, and magnetic tremors every 14s. Realign prisms to keep routes powered.",
     visibility: 0.92,
     torpedoes: 7,
+    moves: 18,
+    playerStart: { col: 1, row: 6, dir: "RIGHT" },
+    grid: [
+      "###########",
+      "#P..P.../##",
+      "#...~...~.#",
+      "#..S#P..~.#",
+      "#...#...~.#",
+      "#..~~~..S.#",
+      "#........E#",
+      "###########"
+    ],
+    nodes: [
+      { id: "P1", col: 1, row: 1, dir: "DOWN" },
+      { id: "P2", col: 4, row: 1, dir: "RIGHT" },
+      { id: "P3", col: 5, row: 3, dir: "DOWN" }
+    ],
+    sentries: [
+      { route: [{ col: 2, row: 2 }, { col: 2, row: 3 }], interval: 1.05 },
+      { route: [{ col: 6, row: 2 }, { col: 7, row: 2 }], interval: 1.05 },
+      { route: [{ col: 3, row: 6 }, { col: 4, row: 6 }], interval: 1.1 },
+      { route: [{ col: 7, row: 4 }, { col: 7, row: 5 }], interval: 1.0 }
+    ],
     ships: [
       { type: "freighter", bearing: 80, distance: 0.7, speed: 5.0, hp: 1 },
       { type: "destroyer", bearing: 115, distance: 0.62, speed: 7.5, hp: 2 },
