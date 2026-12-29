@@ -9,6 +9,17 @@
   const btnStart = document.getElementById("btn-start");
   const btnMute = document.getElementById("btn-mute");
   const btnPause = document.getElementById("btn-pause");
+  const btnSelectLevel = document.getElementById("btn-select-level");
+  const btnInstructions = document.getElementById("btn-instructions");
+  const btnSettings = document.getElementById("btn-settings");
+  const btnMenuSound = document.getElementById("btn-menu-sound");
+  const btnSubpanelBack = document.getElementById("btn-subpanel-back");
+  const menuMain = document.getElementById("menu-main");
+  const menuStats = document.getElementById("menu-stats");
+  const menuSubpanel = document.getElementById("menu-subpanel");
+  const subpanelBody = document.getElementById("subpanel-body");
+  const statCompleted = document.getElementById("stat-completed");
+  const statUnlocked = document.getElementById("stat-unlocked");
 
   const hudBearing = document.getElementById("hud-bearing");
   const hudDepth = document.getElementById("hud-depth");
@@ -32,6 +43,36 @@
   let gameState = STATE.TITLE;
   let currentLevelIndex = 0;
   let lastTime = 0;
+  let turnSensitivity = 1.0;
+
+  const STORAGE_KEY = "cobalt_periscope_progress";
+  let progress = {
+    highestUnlocked: 0,
+    completed: []
+  };
+
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
+    if (saved && typeof saved.highestUnlocked === "number" && Array.isArray(saved.completed)) {
+      progress = saved;
+    }
+  } catch {
+    // Ignore storage errors
+  }
+
+  function saveProgress() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(progress));
+    } catch {
+      // Ignore storage errors
+    }
+  }
+
+  function updateMenuStats() {
+    statCompleted.textContent = `${progress.completed.length} / ${levels.length}`;
+    const unlockedNum = Math.min(levels.length, progress.highestUnlocked + 1);
+    statUnlocked.textContent = `SECTOR ${String(unlockedNum).padStart(2, "0")}`;
+  }
 
   const player = {
     bearing: 0, // 0..360 degrees
@@ -106,14 +147,31 @@
     overlayTitle.textContent = title;
     overlayDesc.textContent = desc;
     btnStart.textContent = btnText;
+    menuMain.classList.remove("hidden");
+    menuStats.classList.remove("hidden");
+    menuSubpanel.classList.add("hidden");
+    updateMenuStats();
     overlay.classList.toggle("hidden", !visible);
   }
 
-  function startGame() {
+  function showSubpanel(html) {
+    menuMain.classList.add("hidden");
+    menuSubpanel.classList.remove("hidden");
+    subpanelBody.innerHTML = html;
+  }
+
+  function startGame(levelIdx = null) {
     audio.ensureContext();
+    if (levelIdx !== null) {
+      player.hull = 100;
+      loadLevel(levelIdx);
+      gameState = STATE.PLAYING;
+      setOverlay("", "", "", false);
+      return;
+    }
     if (gameState === STATE.TITLE || gameState === STATE.GAME_OVER || gameState === STATE.VICTORY) {
       player.hull = 100;
-      loadLevel(0);
+      loadLevel(progress.highestUnlocked);
       gameState = STATE.PLAYING;
       setOverlay("", "", "", false);
     } else if (gameState === STATE.LEVEL_CLEAR) {
@@ -191,7 +249,7 @@
     if (gameState !== STATE.PLAYING) return;
 
     // Controls
-    const turnSpeed = 58;
+    const turnSpeed = 58 * turnSensitivity;
     if (keys["KeyA"] || keys["ArrowLeft"]) player.bearing = normAngle(player.bearing - turnSpeed * dt);
     if (keys["KeyD"] || keys["ArrowRight"]) player.bearing = normAngle(player.bearing + turnSpeed * dt);
     if (keys["KeyW"] || keys["ArrowUp"]) player.targetDepth = 12;
@@ -276,6 +334,14 @@
 
     // Check win/loss
     if (ships.length === 0) {
+      if (!progress.completed.includes(currentLevelIndex)) {
+        progress.completed.push(currentLevelIndex);
+      }
+      if (currentLevelIndex + 1 < levels.length && currentLevelIndex + 1 > progress.highestUnlocked) {
+        progress.highestUnlocked = currentLevelIndex + 1;
+      }
+      saveProgress();
+
       if (currentLevelIndex + 1 < levels.length) {
         gameState = STATE.LEVEL_CLEAR;
         const nextLvl = levels[currentLevelIndex + 1];
@@ -520,13 +586,98 @@
     fireTorpedo();
   });
 
-  btnStart.addEventListener("click", startGame);
+  function syncSoundButtons() {
+    const label = audio.muted ? "OFF" : "ON";
+    btnMute.textContent = `AUDIO: ${label}`;
+    btnMenuSound.textContent = `SOUND: ${label}`;
+  }
+
+  btnStart.addEventListener("click", () => startGame());
   btnPause.addEventListener("click", togglePause);
   btnMute.addEventListener("click", () => {
-    const muted = audio.toggleMute();
-    btnMute.textContent = `AUDIO: ${muted ? "OFF" : "ON"}`;
+    audio.toggleMute();
+    syncSoundButtons();
+  });
+  btnMenuSound.addEventListener("click", () => {
+    audio.toggleMute();
+    syncSoundButtons();
   });
 
+  btnSelectLevel.addEventListener("click", () => {
+    const items = levels.map((lvl, idx) => {
+      const unlocked = idx <= progress.highestUnlocked;
+      const done = progress.completed.includes(idx);
+      const status = done ? "COMPLETED" : unlocked ? "UNLOCKED" : "LOCKED";
+      return `
+        <div class="level-item ${unlocked ? "" : "locked"}">
+          <div class="level-meta">
+            <strong>${lvl.name}</strong>
+            <span>${status} • ${lvl.ships.length} TARGETS</span>
+          </div>
+          <button class="menu-btn" type="button" data-level="${idx}" ${unlocked ? "" : "disabled"}>
+            ${unlocked ? "LAUNCH" : "LOCKED"}
+          </button>
+        </div>
+      `;
+    }).join("");
+    showSubpanel(`<div class="level-list">${items}</div>`);
+    subpanelBody.querySelectorAll("[data-level]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const idx = Number(btn.getAttribute("data-level"));
+        startGame(idx);
+      });
+    });
+  });
+
+  btnInstructions.addEventListener("click", () => {
+    showSubpanel(`
+      <div class="key-hints">
+        <div><kbd>A</kbd> <kbd>D</kbd> / <kbd>←</kbd> <kbd>→</kbd> Rotate Periscope</div>
+        <div><kbd>W</kbd> <kbd>S</kbd> / <kbd>↑</kbd> <kbd>↓</kbd> Raise / Dive</div>
+        <div><kbd>SPACE</kbd> / <kbd>CLICK</kbd> Fire Torpedo</div>
+        <div><kbd>E</kbd> Sonar Ping &nbsp;•&nbsp; <kbd>P</kbd> Pause</div>
+      </div>
+      <p style="font-size:0.84rem;color:var(--text-muted);margin:0;">
+        Keep your periscope raised to spot targets, but dive below 20m when destroyers lock on to minimize depth-charge damage.
+      </p>
+    `);
+  });
+
+  btnSettings.addEventListener("click", () => {
+    showSubpanel(`
+      <div class="level-item">
+        <div class="level-meta">
+          <strong>PERISCOPE TURN SPEED</strong>
+          <span>Adjust horizontal sweep sensitivity</span>
+        </div>
+        <button id="btn-sens" class="menu-btn" type="button">${turnSensitivity.toFixed(1)}x</button>
+      </div>
+      <div class="level-item">
+        <div class="level-meta">
+          <strong>RESET PROGRESS</strong>
+          <span>Clear completed sectors &amp; unlocked levels</span>
+        </div>
+        <button id="btn-reset-prog" class="menu-btn" type="button">RESET</button>
+      </div>
+    `);
+    document.getElementById("btn-sens").addEventListener("click", (e) => {
+      turnSensitivity = turnSensitivity >= 1.5 ? 0.75 : +(turnSensitivity + 0.25).toFixed(2);
+      e.target.textContent = `${turnSensitivity.toFixed(1)}x`;
+    });
+    document.getElementById("btn-reset-prog").addEventListener("click", () => {
+      progress = { highestUnlocked: 0, completed: [] };
+      saveProgress();
+      updateMenuStats();
+    });
+  });
+
+  btnSubpanelBack.addEventListener("click", () => {
+    menuMain.classList.remove("hidden");
+    menuSubpanel.classList.add("hidden");
+  });
+
+  updateMenuStats();
+  syncSoundButtons();
   loadLevel(0);
   requestAnimationFrame(loop);
 })();

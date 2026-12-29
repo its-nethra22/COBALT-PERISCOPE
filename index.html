@@ -29,13 +29,26 @@
           <p id="overlay-desc">
             Sweep the 360° horizon, sink hostile surface vessels, and dive beneath the waves before enemy destroyers lock onto your periscope.
           </p>
-          <div class="key-hints">
-            <div><kbd>A</kbd> <kbd>D</kbd> / <kbd>←</kbd> <kbd>→</kbd> Rotate Periscope</div>
-            <div><kbd>W</kbd> <kbd>S</kbd> / <kbd>↑</kbd> <kbd>↓</kbd> Raise / Dive</div>
-            <div><kbd>SPACE</kbd> / <kbd>CLICK</kbd> Fire Torpedo</div>
-            <div><kbd>E</kbd> Sonar Ping &nbsp;•&nbsp; <kbd>P</kbd> Pause</div>
+
+          <div id="menu-stats" class="menu-stats">
+            <div class="stat-pill">COMPLETED SECTORS: <strong id="stat-completed">0 / 5</strong></div>
+            <div class="stat-pill">HIGHEST UNLOCKED: <strong id="stat-unlocked">SECTOR 01</strong></div>
           </div>
-          <button id="btn-start" class="primary-btn" type="button">DIVE &amp; ENGAGE</button>
+
+          <div id="menu-main" class="menu-actions">
+            <button id="btn-start" class="primary-btn" type="button">START MISSION</button>
+            <div class="menu-grid">
+              <button id="btn-select-level" class="menu-btn" type="button">SELECT LEVEL</button>
+              <button id="btn-instructions" class="menu-btn" type="button">INSTRUCTIONS</button>
+              <button id="btn-settings" class="menu-btn" type="button">SETTINGS</button>
+              <button id="btn-menu-sound" class="menu-btn" type="button">SOUND: ON</button>
+            </div>
+          </div>
+
+          <div id="menu-subpanel" class="menu-subpanel hidden">
+            <div id="subpanel-body"></div>
+            <button id="btn-subpanel-back" class="menu-btn back-btn" type="button">← BACK TO MENU</button>
+          </div>
         </div>
       </div>
     </main>
