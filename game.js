@@ -34,6 +34,12 @@
   const levels = window.COBALT_LEVELS;
   const gridEngine = new window.CobaltGridEngine();
   const gridPlayer = new window.CobaltPlayer(1, 1, "RIGHT");
+  const periscopeNodes = new window.CobaltPeriscopeNodes([
+    { id: "P1", col: 1, row: 1, dir: "RIGHT" },
+    { id: "P2", col: 5, row: 1, dir: "DOWN" },
+    { id: "P3", col: 5, row: 4, dir: "LEFT" },
+    { id: "P4", col: 2, row: 4, dir: "UP" }
+  ]);
   let moveCooldown = 0;
   const MOVE_COOLDOWN_TIME = 0.14;
   let maxMoves = 24;
@@ -306,6 +312,8 @@
       }
     }
     gridPlayer.update(dt);
+    periscopeNodes.update(dt);
+    periscopeNodes.computeBeams(gridEngine);
 
     // Controls
     const turnSpeed = 58 * turnSensitivity;
@@ -666,6 +674,9 @@
     } else if (e.code === "KeyM") {
       const muted = audio.toggleMute();
       btnMute.textContent = `AUDIO: ${muted ? "OFF" : "ON"}`;
+    } else if (["Digit1", "Digit2", "Digit3", "Digit4"].includes(e.code) && currentScreen === SCREEN.GAMEPLAY) {
+      const id = `P${e.code.slice(-1)}`;
+      periscopeNodes.rotateNode(id, 1);
     }
   });
 
@@ -673,9 +684,44 @@
     keys[e.code] = false;
   });
 
-  canvas.addEventListener("click", () => {
-    fireTorpedo();
+  function getCanvasCoords(clientX, clientY) {
+    const rect = canvas.getBoundingClientRect();
+    return {
+      x: ((clientX - rect.left) / rect.width) * canvas.width,
+      y: ((clientY - rect.top) / rect.height) * canvas.height
+    };
+  }
+
+  function handleNodePointer(clientX, clientY, delta) {
+    if (currentScreen !== SCREEN.GAMEPLAY) return false;
+    const { x, y } = getCanvasCoords(clientX, clientY);
+    const { col, row, inBounds } = gridEngine.screenToGrid(x, y);
+    if (!inBounds) return false;
+    const node = periscopeNodes.getNodeAt(col, row);
+    if (!node) return false;
+    periscopeNodes.rotateNode(node.id, delta);
+    return true;
+  }
+
+  canvas.addEventListener("click", (e) => {
+    if (!handleNodePointer(e.clientX, e.clientY, 1)) {
+      fireTorpedo();
+    }
   });
+
+  canvas.addEventListener("contextmenu", (e) => {
+    e.preventDefault();
+    handleNodePointer(e.clientX, e.clientY, -1);
+  });
+
+  canvas.addEventListener("touchstart", (e) => {
+    if (e.touches.length > 0) {
+      const t = e.touches[0];
+      if (handleNodePointer(t.clientX, t.clientY, 1)) {
+        e.preventDefault();
+      }
+    }
+  }, { passive: false });
 
   function syncSoundButtons() {
     const label = audio.muted ? "OFF" : "ON";

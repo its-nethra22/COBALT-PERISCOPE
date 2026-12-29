@@ -359,12 +359,17 @@
       });
     }
 
-    rotateNode(id) {
+    rotateNode(id, delta = 1) {
       const node = this.nodes.find((n) => n.id === id);
-      if (!node) return;
+      if (!node) return false;
       const idx = DIR_ORDER.indexOf(node.dir);
-      node.dir = DIR_ORDER[(idx + 1) % DIR_ORDER.length];
-      node.targetAngle += Math.PI / 2;
+      node.dir = DIR_ORDER[(idx + delta + DIR_ORDER.length) % DIR_ORDER.length];
+      node.targetAngle += (Math.PI / 2) * delta;
+      return true;
+    }
+
+    getNodeAt(col, row) {
+      return this.nodes.find((n) => n.col === col && n.row === row) || null;
     }
 
     update(dt) {
