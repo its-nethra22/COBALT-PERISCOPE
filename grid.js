@@ -236,6 +236,99 @@
     }
   }
 
+  class CobaltPlayer {
+    constructor(startCol = 0, startRow = 0, dir = "RIGHT") {
+      this.startCol = startCol;
+      this.startRow = startRow;
+      this.col = startCol;
+      this.row = startRow;
+      this.renderCol = startCol;
+      this.renderRow = startRow;
+      this.dir = dir;
+      this.moveSpeed = 12;
+    }
+
+    reset(col = this.startCol, row = this.startRow, dir = "RIGHT") {
+      this.col = col;
+      this.row = row;
+      this.renderCol = col;
+      this.renderRow = row;
+      this.dir = dir;
+    }
+
+    canMoveTo(col, row, grid) {
+      const tile = grid.getTile(col, row);
+      if (!tile) return false;
+      if (tile.type === TILE.WALL) return false;
+      if (tile.type === TILE.BRIDGE && !tile.active) return false;
+      return true;
+    }
+
+    move(dx, dy, grid) {
+      if (dx === 1) this.dir = "RIGHT";
+      else if (dx === -1) this.dir = "LEFT";
+      else if (dy === -1) this.dir = "UP";
+      else if (dy === 1) this.dir = "DOWN";
+
+      const nextCol = this.col + dx;
+      const nextRow = this.row + dy;
+      if (!this.canMoveTo(nextCol, nextRow, grid)) return false;
+
+      this.col = nextCol;
+      this.row = nextRow;
+      return true;
+    }
+
+    update(dt) {
+      const t = Math.min(1, dt * this.moveSpeed);
+      this.renderCol += (this.col - this.renderCol) * t;
+      this.renderRow += (this.row - this.renderRow) * t;
+    }
+
+    render(ctx, grid, time = 0) {
+      const { size } = grid.gridToScreen(0, 0);
+      const cx = grid.offsetX + (this.renderCol + 0.5) * size;
+      const cy = grid.offsetY + (this.renderRow + 0.5) * size;
+      const radius = size * 0.3;
+      const pulse = 0.85 + 0.15 * Math.sin(time * 5);
+
+      ctx.save();
+      ctx.shadowColor = "rgba(56, 232, 255, 0.85)";
+      ctx.shadowBlur = 16 * pulse;
+
+      // Outer glowing ring
+      ctx.fillStyle = "#1d6fe8";
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = "#38e8ff";
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+
+      // Inner core
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = "#b8f4ff";
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius * 0.42, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Facing direction indicator
+      const angleMap = { RIGHT: 0, DOWN: Math.PI / 2, LEFT: Math.PI, UP: -Math.PI / 2 };
+      ctx.translate(cx, cy);
+      ctx.rotate(angleMap[this.dir] || 0);
+      ctx.fillStyle = "#38e8ff";
+      ctx.beginPath();
+      ctx.moveTo(radius + 5, 0);
+      ctx.lineTo(radius - 3, -5);
+      ctx.lineTo(radius - 3, 5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
   window.COBALT_TILE = TILE;
   window.CobaltGridEngine = CobaltGridEngine;
+  window.CobaltPlayer = CobaltPlayer;
 })();
