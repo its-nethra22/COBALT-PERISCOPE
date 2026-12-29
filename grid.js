@@ -585,8 +585,80 @@
     }
   }
 
+  class CobaltSentryManager {
+    constructor(defs = []) {
+      this.sentries = [];
+      if (defs.length > 0) this.load(defs);
+    }
+
+    load(defs) {
+      this.sentries = defs.map((d) => {
+        const route = d.route && d.route.length > 0 ? d.route : [{ col: 0, row: 0 }];
+        return {
+          route,
+          interval: d.interval || 0.9,
+          timer: 0,
+          index: 0,
+          col: route[0].col,
+          row: route[0].row,
+          renderCol: route[0].col,
+          renderRow: route[0].row
+        };
+      });
+    }
+
+    update(dt) {
+      for (const s of this.sentries) {
+        s.timer += dt;
+        if (s.timer >= s.interval) {
+          s.timer -= s.interval;
+          s.index = (s.index + 1) % s.route.length;
+          s.col = s.route[s.index].col;
+          s.row = s.route[s.index].row;
+        }
+        const lerp = Math.min(1, dt * 10);
+        s.renderCol += (s.col - s.renderCol) * lerp;
+        s.renderRow += (s.row - s.renderRow) * lerp;
+      }
+    }
+
+    checkCollision(col, row) {
+      return this.sentries.some((s) => s.col === col && s.row === row);
+    }
+
+    render(ctx, grid, time = 0) {
+      const { size } = grid.gridToScreen(0, 0);
+      const pulse = 0.75 + 0.25 * Math.sin(time * 6);
+      for (const s of this.sentries) {
+        const cx = grid.offsetX + (s.renderCol + 0.5) * size;
+        const cy = grid.offsetY + (s.renderRow + 0.5) * size;
+        const r = size * 0.26;
+
+        ctx.save();
+        ctx.shadowColor = `rgba(255, 71, 87, ${pulse})`;
+        ctx.shadowBlur = 16;
+        ctx.fillStyle = "#3a0912";
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = "#ff4757";
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = "#ff6b81";
+        ctx.beginPath();
+        ctx.arc(cx, cy, r * 0.42, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+  }
+
   window.COBALT_TILE = TILE;
   window.CobaltGridEngine = CobaltGridEngine;
   window.CobaltPlayer = CobaltPlayer;
   window.CobaltPeriscopeNodes = CobaltPeriscopeNodes;
+  window.CobaltSentryManager = CobaltSentryManager;
 })();

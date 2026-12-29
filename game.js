@@ -40,6 +40,7 @@
     { id: "P3", col: 5, row: 4, dir: "LEFT" },
     { id: "P4", col: 2, row: 4, dir: "UP" }
   ]);
+  const sentryManager = new window.CobaltSentryManager();
   let moveCooldown = 0;
   const MOVE_COOLDOWN_TIME = 0.14;
   let maxMoves = 24;
@@ -323,6 +324,14 @@
             });
             return;
           }
+          if (sentryManager.checkCollision(gridPlayer.col, gridPlayer.row)) {
+            audio.playHit();
+            ScreenManager.go(SCREEN.FAILURE, {
+              title: "SENTRY IMPACT",
+              desc: "G0865 collided with a patrolling robotic mine sentry."
+            });
+            return;
+          }
           if (movesRemaining <= 0 && ships.length > 0) {
             ScreenManager.go(SCREEN.FAILURE, {
               title: "OUT OF MOVES",
@@ -337,6 +346,15 @@
     gridPlayer.update(dt);
     periscopeNodes.update(dt);
     periscopeNodes.computeBeams(gridEngine);
+    sentryManager.update(dt);
+    if (sentryManager.checkCollision(gridPlayer.col, gridPlayer.row)) {
+      audio.playHit();
+      ScreenManager.go(SCREEN.FAILURE, {
+        title: "SENTRY IMPACT",
+        desc: "G0865 collided with a patrolling robotic mine sentry."
+      });
+      return;
+    }
 
     // Controls
     const turnSpeed = 58 * turnSensitivity;
