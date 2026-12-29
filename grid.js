@@ -90,30 +90,64 @@
           const tile = this.tiles[r][c];
           const { x, y, cx, cy } = this.gridToScreen(c, r);
 
-          // Base floor
-          ctx.fillStyle = (r + c) % 2 === 0 ? "#061528" : "#071930";
+          // Dark floor panels with subtle bevel
+          ctx.fillStyle = (r + c) % 2 === 0 ? "#051224" : "#06162b";
           ctx.fillRect(x, y, s, s);
-          ctx.strokeStyle = "rgba(56, 232, 255, 0.08)";
+          ctx.fillStyle = "rgba(2, 8, 18, 0.55)";
+          ctx.fillRect(x + 3, y + 3, s - 6, s - 6);
+          ctx.strokeStyle = "rgba(56, 232, 255, 0.1)";
           ctx.lineWidth = 1;
-          ctx.strokeRect(x, y, s, s);
+          ctx.strokeRect(x + 0.5, y + 0.5, s - 1, s - 1);
 
           if (tile.type === TILE.WALL) {
-            ctx.fillStyle = "#0d284d";
+            // Metallic wall with beveled gradient, rivets, and glowing cyan edges
+            const wallGrad = ctx.createLinearGradient(x, y, x + s, y + s);
+            wallGrad.addColorStop(0, "#1c3b66");
+            wallGrad.addColorStop(0.5, "#0f2442");
+            wallGrad.addColorStop(1, "#081529");
+            ctx.fillStyle = wallGrad;
             ctx.fillRect(x + 2, y + 2, s - 4, s - 4);
-            ctx.strokeStyle = "#1d6fe8";
+
+            ctx.save();
+            ctx.shadowColor = "rgba(56, 232, 255, 0.55)";
+            ctx.shadowBlur = 8;
+            ctx.strokeStyle = "#38e8ff";
             ctx.lineWidth = 1.5;
-            ctx.strokeRect(x + 2, y + 2, s - 4, s - 4);
+            ctx.strokeRect(x + 2.5, y + 2.5, s - 5, s - 5);
+            ctx.restore();
+
+            // Corner rivets
+            ctx.fillStyle = "#7da0c4";
+            const rOff = 6;
+            ctx.fillRect(x + rOff, y + rOff, 2, 2);
+            ctx.fillRect(x + s - rOff - 2, y + rOff, 2, 2);
+            ctx.fillRect(x + rOff, y + s - rOff - 2, 2, 2);
+            ctx.fillRect(x + s - rOff - 2, y + s - rOff - 2, 2, 2);
           } else if (tile.type === TILE.HAZARD) {
-            ctx.fillStyle = "rgba(255, 71, 87, 0.16)";
-            ctx.fillRect(x + 2, y + 2, s - 4, s - 4);
-            ctx.strokeStyle = "rgba(255, 176, 32, 0.7)";
-            ctx.lineWidth = 2;
+            // Red hazard stripes
+            ctx.save();
             ctx.beginPath();
-            ctx.moveTo(x + 6, y + s - 6);
-            ctx.lineTo(x + s - 6, y + 6);
-            ctx.stroke();
+            ctx.rect(x + 2, y + 2, s - 4, s - 4);
+            ctx.clip();
+            ctx.fillStyle = "rgba(255, 59, 82, 0.18)";
+            ctx.fillRect(x + 2, y + 2, s - 4, s - 4);
+            ctx.strokeStyle = "rgba(255, 71, 87, 0.78)";
+            ctx.lineWidth = Math.max(3, s * 0.1);
+            for (let i = -s; i < s * 2; i += Math.max(8, s * 0.24)) {
+              ctx.beginPath();
+              ctx.moveTo(x + i, y + s);
+              ctx.lineTo(x + i + s, y);
+              ctx.stroke();
+            }
+            ctx.restore();
+            ctx.strokeStyle = "#ff4757";
+            ctx.lineWidth = 1.5;
+            ctx.strokeRect(x + 2.5, y + 2.5, s - 5, s - 5);
           } else if (tile.type === TILE.PERISCOPE) {
             const pulse = 0.75 + 0.25 * Math.sin(time * 3);
+            ctx.save();
+            ctx.shadowColor = "rgba(56, 232, 255, 0.7)";
+            ctx.shadowBlur = 10;
             ctx.strokeStyle = `rgba(56, 232, 255, ${pulse})`;
             ctx.lineWidth = 2.5;
             ctx.beginPath();
@@ -123,18 +157,48 @@
             ctx.beginPath();
             ctx.arc(cx, cy, s * 0.1, 0, Math.PI * 2);
             ctx.fill();
+            ctx.restore();
           } else if (tile.type === TILE.SYNC) {
-            ctx.fillStyle = "rgba(29, 111, 232, 0.25)";
-            ctx.fillRect(x + 6, y + 6, s - 12, s - 12);
-            ctx.strokeStyle = "#4da3ff";
+            // Diamond sync pad
+            const d = s * 0.32;
+            ctx.save();
+            ctx.shadowColor = "rgba(56, 232, 255, 0.5)";
+            ctx.shadowBlur = 8;
+            ctx.beginPath();
+            ctx.moveTo(cx, cy - d);
+            ctx.lineTo(cx + d, cy);
+            ctx.lineTo(cx, cy + d);
+            ctx.lineTo(cx - d, cy);
+            ctx.closePath();
+            ctx.fillStyle = "rgba(29, 111, 232, 0.35)";
+            ctx.fill();
+            ctx.strokeStyle = "#38e8ff";
             ctx.lineWidth = 2;
-            ctx.strokeRect(x + 6, y + 6, s - 12, s - 12);
+            ctx.stroke();
+            ctx.fillStyle = "#38e8ff";
+            ctx.beginPath();
+            ctx.arc(cx, cy, s * 0.07, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
           } else if (tile.type === TILE.REFLECTOR) {
+            // Angled faceted crystal
             ctx.save();
             ctx.translate(cx, cy);
             ctx.rotate(((tile.angle || 45) * Math.PI) / 180);
+            ctx.shadowColor = "rgba(56, 232, 255, 0.75)";
+            ctx.shadowBlur = 10;
             ctx.fillStyle = "#38e8ff";
-            ctx.fillRect(-s * 0.32, -3, s * 0.64, 6);
+            ctx.beginPath();
+            ctx.moveTo(-s * 0.34, 0);
+            ctx.lineTo(-s * 0.16, -5);
+            ctx.lineTo(s * 0.16, -5);
+            ctx.lineTo(s * 0.34, 0);
+            ctx.lineTo(s * 0.16, 5);
+            ctx.lineTo(-s * 0.16, 5);
+            ctx.closePath();
+            ctx.fill();
+            ctx.fillStyle = "#d9faff";
+            ctx.fillRect(-s * 0.14, -2, s * 0.28, 2);
             ctx.restore();
           } else if (tile.type === TILE.RECEPTOR) {
             ctx.fillStyle = "#123b70";
@@ -151,11 +215,21 @@
             ctx.lineWidth = 1.5;
             ctx.strokeRect(x + 3, y + s * 0.25, s - 6, s * 0.5);
           } else if (tile.type === TILE.EXIT) {
-            ctx.strokeStyle = "#38e8ff";
+            // Green exit marker
+            const pulse = 0.7 + 0.3 * Math.sin(time * 4);
+            ctx.save();
+            ctx.shadowColor = "rgba(46, 213, 115, 0.75)";
+            ctx.shadowBlur = 12;
+            ctx.strokeStyle = `rgba(46, 213, 115, ${pulse})`;
             ctx.lineWidth = 2.5;
             ctx.strokeRect(x + 5, y + 5, s - 10, s - 10);
-            ctx.fillStyle = "rgba(56, 232, 255, 0.28)";
+            ctx.fillStyle = "rgba(46, 213, 115, 0.24)";
             ctx.fillRect(x + 9, y + 9, s - 18, s - 18);
+            ctx.fillStyle = "#2ed573";
+            ctx.beginPath();
+            ctx.arc(cx, cy, s * 0.12, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
           }
         }
       }
