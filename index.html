@@ -15,6 +15,7 @@
       </div>
       <div class="controls-bar">
         <button id="btn-mute" class="hud-btn" type="button" title="Toggle Audio (M)">AUDIO: ON</button>
+        <button id="btn-restart" class="hud-btn" type="button" title="Restart Sector (R)">RESTART</button>
         <button id="btn-pause" class="hud-btn" type="button" title="Pause (P)">PAUSE</button>
       </div>
     </header>
@@ -54,11 +55,12 @@
     </main>
 
     <footer class="bottom-bar">
-      <span>BEARING: <strong id="hud-bearing">000°</strong></span>
-      <span>DEPTH: <strong id="hud-depth">12m (PERISCOPE)</strong></span>
-      <span>TORPEDOES: <strong id="hud-torpedoes">4</strong></span>
-      <span>HULL: <strong id="hud-hull">100%</strong></span>
-      <span>SECTOR: <strong id="hud-level">1 / 5</strong></span>
+      <span>LEVEL: <strong id="hud-level">1 / 5</strong></span>
+      <span>COORDS: <strong id="hud-coords">000°, 12m</strong></span>
+      <span>MOVES: <strong id="hud-moves">6</strong></span>
+      <span>PRISM NODES: <strong id="hud-prism-count">0</strong></span>
+      <span>PRISM DIR: <strong id="hud-prism-dir">--</strong></span>
+      <span>MAGNETIC: <strong id="hud-magnetic">NOMINAL</strong></span>
     </footer>
   </div>
 

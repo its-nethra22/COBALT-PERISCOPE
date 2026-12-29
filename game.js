@@ -8,6 +8,7 @@
   const overlayDesc = document.getElementById("overlay-desc");
   const btnStart = document.getElementById("btn-start");
   const btnMute = document.getElementById("btn-mute");
+  const btnRestart = document.getElementById("btn-restart");
   const btnPause = document.getElementById("btn-pause");
   const btnSelectLevel = document.getElementById("btn-select-level");
   const btnInstructions = document.getElementById("btn-instructions");
@@ -21,11 +22,12 @@
   const statCompleted = document.getElementById("stat-completed");
   const statUnlocked = document.getElementById("stat-unlocked");
 
-  const hudBearing = document.getElementById("hud-bearing");
-  const hudDepth = document.getElementById("hud-depth");
-  const hudTorpedoes = document.getElementById("hud-torpedoes");
-  const hudHull = document.getElementById("hud-hull");
   const hudLevel = document.getElementById("hud-level");
+  const hudCoords = document.getElementById("hud-coords");
+  const hudMoves = document.getElementById("hud-moves");
+  const hudPrismCount = document.getElementById("hud-prism-count");
+  const hudPrismDir = document.getElementById("hud-prism-dir");
+  const hudMagnetic = document.getElementById("hud-magnetic");
 
   const audio = new window.CobaltAudio();
   const levels = window.COBALT_LEVELS;
@@ -390,11 +392,25 @@
   }
 
   function updateHUD() {
-    hudBearing.textContent = `${String(Math.round(player.bearing)).padStart(3, "0")}°`;
-    hudDepth.textContent = `${Math.round(player.depth)}m (${player.depth < 18 ? "PERISCOPE" : "DEEP"})`;
-    hudTorpedoes.textContent = String(player.torpedoes);
-    hudHull.textContent = `${Math.round(player.hull)}%`;
     hudLevel.textContent = `${currentLevelIndex + 1} / ${levels.length}`;
+    hudCoords.textContent = `${String(Math.round(player.bearing)).padStart(3, "0")}°, ${Math.round(player.depth)}m`;
+    hudMoves.textContent = String(player.torpedoes);
+    hudPrismCount.textContent = String(ships.length);
+
+    if (ships.length > 0) {
+      const dirs = ships.slice(0, 2).map((s) => `${String(Math.round(s.bearing)).padStart(3, "0")}°`);
+      hudPrismDir.textContent = dirs.join(" | ");
+    } else {
+      hudPrismDir.textContent = "CLEAR";
+    }
+
+    if (player.detection >= 60) {
+      hudMagnetic.textContent = "LOCKED";
+    } else if (player.sonarTimer > 0 || player.detection >= 25) {
+      hudMagnetic.textContent = "ACTIVE";
+    } else {
+      hudMagnetic.textContent = "NOMINAL";
+    }
   }
 
   function draw() {
@@ -603,6 +619,8 @@
       triggerSonar();
     } else if (e.code === "KeyP" || e.code === "Escape") {
       togglePause();
+    } else if (e.code === "KeyR" && currentScreen === SCREEN.GAMEPLAY) {
+      startGame(currentLevelIndex);
     } else if (e.code === "KeyM") {
       const muted = audio.toggleMute();
       btnMute.textContent = `AUDIO: ${muted ? "OFF" : "ON"}`;
@@ -624,6 +642,7 @@
   }
 
   btnStart.addEventListener("click", () => startGame());
+  btnRestart.addEventListener("click", () => startGame(currentLevelIndex));
   btnPause.addEventListener("click", togglePause);
   btnMute.addEventListener("click", () => {
     audio.toggleMute();
