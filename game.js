@@ -49,6 +49,10 @@
   let tremorTimer = 0;
   let tremorWarningTimer = 0;
   let shakeTimer = 0;
+  let surgeTimer = 0;
+  let surgeActiveTimer = 0;
+  const SURGE_INTERVAL = 12;
+  const SURGE_DURATION = 3.5;
 
   const SCREEN = {
     TITLE: "TITLE",
@@ -168,6 +172,8 @@
     tremorTimer = currentLevelIndex === 1 ? 14 : currentLevelIndex >= 2 ? 10 : 0;
     tremorWarningTimer = 0;
     shakeTimer = 0;
+    surgeTimer = currentLevelIndex >= 2 ? SURGE_INTERVAL : 0;
+    surgeActiveTimer = 0;
     updateHUD();
   }
 
@@ -322,6 +328,26 @@
             });
             updateHUD();
           }
+          if (steppedTile && steppedTile.type === window.COBALT_TILE.EXIT) {
+            let allReceptorsPowered = true;
+            for (let r = 0; r < gridEngine.rows; r++) {
+              for (let c = 0; c < gridEngine.cols; c++) {
+                const t = gridEngine.getTile(c, r);
+                if (t && t.type === window.COBALT_TILE.RECEPTOR && !periscopeNodes.isIlluminated(c, r)) {
+                  allReceptorsPowered = false;
+                }
+              }
+            }
+            if (!allReceptorsPowered) {
+              const pos = gridEngine.gridToScreen(gridPlayer.col, gridPlayer.row);
+              floatingFeedbacks.push({
+                text: "POWER RECEPTOR R FIRST!",
+                x: pos.cx,
+                y: pos.cy - 14,
+                life: 1.3
+              });
+            }
+          }
           if (steppedTile && steppedTile.type === window.COBALT_TILE.HAZARD && !periscopeNodes.isIlluminated(gridPlayer.col, gridPlayer.row)) {
             audio.playHit();
             ScreenManager.go(SCREEN.FAILURE, {
@@ -351,7 +377,26 @@
     }
     gridPlayer.update(dt);
     periscopeNodes.update(dt);
-    periscopeNodes.computeBeams(gridEngine);
+
+    // Core surges (Level 3+: every 12s, disrupts beam power for SURGE_DURATION)
+    if (currentLevelIndex >= 2) {
+      if (surgeActiveTimer > 0) {
+        surgeActiveTimer -= dt;
+        periscopeNodes.beams = [];
+        periscopeNodes.illuminatedTiles.clear();
+      } else {
+        periscopeNodes.computeBeams(gridEngine);
+        surgeTimer -= dt;
+        if (surgeTimer <= 0) {
+          surgeTimer = SURGE_INTERVAL;
+          surgeActiveTimer = SURGE_DURATION;
+          audio.playHit();
+          updateHUD();
+        }
+      }
+    } else {
+      periscopeNodes.computeBeams(gridEngine);
+    }
 
     // Magnetic ore tremors (Level 2: every 14s, Level 3+: every 10s)
     if (currentLevelIndex >= 1) {
@@ -525,7 +570,9 @@
       hudPrismDir.textContent = "CLEAR";
     }
 
-    if (tremorWarningTimer > 0) {
+    if (surgeActiveTimer > 0) {
+      hudMagnetic.textContent = "SURGE!";
+    } else if (tremorWarningTimer > 0) {
       hudMagnetic.textContent = "TREMOR!";
     } else if (player.detection >= 60) {
       hudMagnetic.textContent = "LOCKED";
@@ -738,6 +785,13 @@
       ctx.textAlign = "center";
       ctx.fillText(fb.text, fb.x, fb.y);
       ctx.restore();
+    }
+
+    if (surgeActiveTimer > 0) {
+      ctx.fillStyle = "rgba(255, 71, 87, 0.94)";
+      ctx.font = "bold 14px Consolas, monospace";
+      ctx.textAlign = "center";
+      ctx.fillText(`CORE SURGE — BEAM POWER DISRUPTED (${surgeActiveTimer.toFixed(1)}s)`, cx, 54);
     }
 
     if (tremorWarningTimer > 0) {
