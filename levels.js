@@ -67,10 +67,36 @@ window.COBALT_LEVELS = [
   },
   {
     id: 3,
-    name: "SECTOR 03 — MIDNIGHT FOG",
-    brief: "Dense fog reduces optical range. Use [E] Sonar Ping to reveal targets—but beware of detection.",
+    name: "SECTOR 03 — COBALT CORE",
+    brief: "4 nodes, 4 crystal reflectors, 5 sentries, tremors every 10s, and surges every 12s. Power receptor R before exiting.",
     visibility: 0.55,
     torpedoes: 8,
+    moves: 15,
+    playerStart: { col: 1, row: 7, dir: "RIGHT" },
+    grid: [
+      "############",
+      "#P..P.../..#",
+      "#...~...~..#",
+      "#..S#P..~\\.#",
+      "#..B#...#..#",
+      "#...#P../..#",
+      "#..~~~..S\\R#",
+      "#.........E#",
+      "############"
+    ],
+    nodes: [
+      { id: "P1", col: 1, row: 1, dir: "DOWN" },
+      { id: "P2", col: 4, row: 1, dir: "RIGHT" },
+      { id: "P3", col: 5, row: 3, dir: "DOWN" },
+      { id: "P4", col: 5, row: 5, dir: "RIGHT" }
+    ],
+    sentries: [
+      { route: [{ col: 2, row: 2 }, { col: 2, row: 3 }], interval: 0.85 },
+      { route: [{ col: 6, row: 2 }, { col: 7, row: 2 }], interval: 0.85 },
+      { route: [{ col: 3, row: 4 }, { col: 3, row: 5 }], interval: 0.9 },
+      { route: [{ col: 7, row: 4 }, { col: 7, row: 5 }], interval: 0.85 },
+      { route: [{ col: 5, row: 7 }, { col: 6, row: 7 }], interval: 0.8 }
+    ],
     ships: [
       { type: "destroyer", bearing: 45, distance: 0.65, speed: 8.2, hp: 2 },
       { type: "destroyer", bearing: 185, distance: 0.68, speed: -7.8, hp: 2 },
