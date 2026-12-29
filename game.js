@@ -30,17 +30,19 @@
   const audio = new window.CobaltAudio();
   const levels = window.COBALT_LEVELS;
 
-  const STATE = {
+  const SCREEN = {
     TITLE: "TITLE",
-    PLAYING: "PLAYING",
-    PAUSED: "PAUSED",
-    LEVEL_CLEAR: "LEVEL_CLEAR",
-    GAME_OVER: "GAME_OVER",
-    VICTORY: "VICTORY"
+    GAMEPLAY: "GAMEPLAY",
+    LEVEL_SELECT: "LEVEL_SELECT",
+    INSTRUCTIONS: "INSTRUCTIONS",
+    SETTINGS: "SETTINGS",
+    PAUSE: "PAUSE",
+    VICTORY: "VICTORY",
+    FAILURE: "FAILURE"
   };
 
   const keys = {};
-  let gameState = STATE.TITLE;
+  let currentScreen = SCREEN.TITLE;
   let currentLevelIndex = 0;
   let lastTime = 0;
   let turnSensitivity = 1.0;
@@ -143,59 +145,78 @@
     updateHUD();
   }
 
-  function setOverlay(title, desc, btnText, visible = true) {
-    overlayTitle.textContent = title;
-    overlayDesc.textContent = desc;
-    btnStart.textContent = btnText;
-    menuMain.classList.remove("hidden");
-    menuStats.classList.remove("hidden");
-    menuSubpanel.classList.add("hidden");
-    updateMenuStats();
-    overlay.classList.toggle("hidden", !visible);
-  }
+  const ScreenManager = {
+    go(screen, opts = {}) {
+      currentScreen = screen;
+      if (screen === SCREEN.GAMEPLAY) {
+        overlay.classList.add("hidden");
+        return;
+      }
 
-  function showSubpanel(html) {
-    menuMain.classList.add("hidden");
-    menuSubpanel.classList.remove("hidden");
-    subpanelBody.innerHTML = html;
-  }
+      overlay.classList.remove("hidden");
+      if (screen === SCREEN.TITLE) {
+        overlayTitle.textContent = "G0865: COBALT PERISCOPE";
+        overlayDesc.textContent = "Sweep the 360° horizon, sink hostile surface vessels, and dive beneath the waves before enemy destroyers lock onto your periscope.";
+        btnStart.textContent = "START MISSION";
+        menuMain.classList.remove("hidden");
+        menuStats.classList.remove("hidden");
+        menuSubpanel.classList.add("hidden");
+        updateMenuStats();
+      } else if (screen === SCREEN.LEVEL_SELECT || screen === SCREEN.INSTRUCTIONS || screen === SCREEN.SETTINGS) {
+        menuMain.classList.add("hidden");
+        menuSubpanel.classList.remove("hidden");
+        subpanelBody.innerHTML = opts.html || "";
+      } else if (screen === SCREEN.PAUSE) {
+        overlayTitle.textContent = "PAUSED";
+        overlayDesc.textContent = "Periscope locked. Resume mission or return to the main menu.";
+        menuMain.classList.add("hidden");
+        menuStats.classList.add("hidden");
+        menuSubpanel.classList.remove("hidden");
+        subpanelBody.innerHTML = `<button id="btn-resume-now" class="primary-btn" type="button" style="width:100%">RESUME MISSION</button>`;
+        document.getElementById("btn-resume-now").addEventListener("click", () => ScreenManager.go(SCREEN.GAMEPLAY));
+      } else if (screen === SCREEN.VICTORY) {
+        overlayTitle.textContent = opts.title || "MISSION ACCOMPLISHED";
+        overlayDesc.textContent = opts.desc || "All hostile fleets neutralized.";
+        menuMain.classList.add("hidden");
+        menuStats.classList.remove("hidden");
+        menuSubpanel.classList.remove("hidden");
+        updateMenuStats();
+        const nextLabel = opts.hasNext ? "NEXT SECTOR" : "PLAY AGAIN";
+        subpanelBody.innerHTML = `<button id="btn-victory-next" class="primary-btn" type="button" style="width:100%">${nextLabel}</button>`;
+        document.getElementById("btn-victory-next").addEventListener("click", () => {
+          startGame(opts.hasNext ? currentLevelIndex + 1 : 0);
+        });
+      } else if (screen === SCREEN.FAILURE) {
+        overlayTitle.textContent = opts.title || "MISSION FAILED";
+        overlayDesc.textContent = opts.desc || "G0865 was lost.";
+        menuMain.classList.add("hidden");
+        menuStats.classList.remove("hidden");
+        menuSubpanel.classList.remove("hidden");
+        updateMenuStats();
+        subpanelBody.innerHTML = `<button id="btn-retry-now" class="primary-btn" type="button" style="width:100%">RETRY SECTOR</button>`;
+        document.getElementById("btn-retry-now").addEventListener("click", () => startGame(currentLevelIndex));
+      }
+    }
+  };
 
   function startGame(levelIdx = null) {
     audio.ensureContext();
-    if (levelIdx !== null) {
-      player.hull = 100;
-      loadLevel(levelIdx);
-      gameState = STATE.PLAYING;
-      setOverlay("", "", "", false);
-      return;
-    }
-    if (gameState === STATE.TITLE || gameState === STATE.GAME_OVER || gameState === STATE.VICTORY) {
-      player.hull = 100;
-      loadLevel(progress.highestUnlocked);
-      gameState = STATE.PLAYING;
-      setOverlay("", "", "", false);
-    } else if (gameState === STATE.LEVEL_CLEAR) {
-      loadLevel(currentLevelIndex + 1);
-      gameState = STATE.PLAYING;
-      setOverlay("", "", "", false);
-    } else if (gameState === STATE.PAUSED) {
-      gameState = STATE.PLAYING;
-      setOverlay("", "", "", false);
-    }
+    const targetIdx = levelIdx !== null ? levelIdx : progress.highestUnlocked;
+    player.hull = 100;
+    loadLevel(targetIdx);
+    ScreenManager.go(SCREEN.GAMEPLAY);
   }
 
   function togglePause() {
-    if (gameState === STATE.PLAYING) {
-      gameState = STATE.PAUSED;
-      setOverlay("PAUSED", "Periscope locked. Press Resume or [P] to continue.", "RESUME", true);
-    } else if (gameState === STATE.PAUSED) {
-      gameState = STATE.PLAYING;
-      setOverlay("", "", "", false);
+    if (currentScreen === SCREEN.GAMEPLAY) {
+      ScreenManager.go(SCREEN.PAUSE);
+    } else if (currentScreen === SCREEN.PAUSE) {
+      ScreenManager.go(SCREEN.GAMEPLAY);
     }
   }
 
   function fireTorpedo() {
-    if (gameState !== STATE.PLAYING) return;
+    if (currentScreen !== SCREEN.GAMEPLAY) return;
     if (player.torpedoes <= 0 || player.reloadTimer > 0) return;
 
     player.torpedoes -= 1;
@@ -210,7 +231,7 @@
   }
 
   function triggerSonar() {
-    if (gameState !== STATE.PLAYING) return;
+    if (currentScreen !== SCREEN.GAMEPLAY) return;
     if (player.sonarCooldown > 0) return;
     player.sonarTimer = 3.5;
     player.sonarCooldown = 5.0;
@@ -246,7 +267,7 @@
       if (ap.x > canvas.width + 10) ap.x = -10;
     }
 
-    if (gameState !== STATE.PLAYING) return;
+    if (currentScreen !== SCREEN.GAMEPLAY) return;
 
     // Controls
     const turnSpeed = 58 * turnSensitivity;
@@ -317,8 +338,10 @@
         player.hull = Math.max(0, player.hull - dmg);
         audio.playHit();
         if (player.hull <= 0) {
-          gameState = STATE.GAME_OVER;
-          setOverlay("HULL BREACHED", "G0865 was lost to enemy depth charges.", "RETRY MISSION", true);
+          ScreenManager.go(SCREEN.FAILURE, {
+            title: "HULL BREACHED",
+            desc: "G0865 was lost to enemy depth charges."
+          });
           return;
         }
       }
@@ -343,16 +366,24 @@
       saveProgress();
 
       if (currentLevelIndex + 1 < levels.length) {
-        gameState = STATE.LEVEL_CLEAR;
         const nextLvl = levels[currentLevelIndex + 1];
-        setOverlay("SECTOR CLEARED", `${nextLvl.name}: ${nextLvl.brief}`, "NEXT SECTOR", true);
+        ScreenManager.go(SCREEN.VICTORY, {
+          title: "SECTOR CLEARED",
+          desc: `${nextLvl.name}: ${nextLvl.brief}`,
+          hasNext: true
+        });
       } else {
-        gameState = STATE.VICTORY;
-        setOverlay("MISSION ACCOMPLISHED", "All hostile fleets neutralized. The Cobalt Trench is secure.", "PLAY AGAIN", true);
+        ScreenManager.go(SCREEN.VICTORY, {
+          title: "MISSION ACCOMPLISHED",
+          desc: "All hostile fleets neutralized. The Cobalt Trench is secure.",
+          hasNext: false
+        });
       }
     } else if (player.torpedoes === 0 && torpedoes.length === 0) {
-      gameState = STATE.GAME_OVER;
-      setOverlay("OUT OF TORPEDOES", "No ordnance remaining to sink the remaining vessels.", "RETRY MISSION", true);
+      ScreenManager.go(SCREEN.FAILURE, {
+        title: "OUT OF TORPEDOES",
+        desc: "No ordnance remaining to sink the remaining vessels."
+      });
     }
 
     updateHUD();
@@ -620,7 +651,7 @@
         </div>
       `;
     }).join("");
-    showSubpanel(`<div class="level-list">${items}</div>`);
+    ScreenManager.go(SCREEN.LEVEL_SELECT, { html: `<div class="level-list">${items}</div>` });
     subpanelBody.querySelectorAll("[data-level]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const idx = Number(btn.getAttribute("data-level"));
@@ -630,36 +661,40 @@
   });
 
   btnInstructions.addEventListener("click", () => {
-    showSubpanel(`
-      <div class="key-hints">
-        <div><kbd>A</kbd> <kbd>D</kbd> / <kbd>←</kbd> <kbd>→</kbd> Rotate Periscope</div>
-        <div><kbd>W</kbd> <kbd>S</kbd> / <kbd>↑</kbd> <kbd>↓</kbd> Raise / Dive</div>
-        <div><kbd>SPACE</kbd> / <kbd>CLICK</kbd> Fire Torpedo</div>
-        <div><kbd>E</kbd> Sonar Ping &nbsp;•&nbsp; <kbd>P</kbd> Pause</div>
-      </div>
-      <p style="font-size:0.84rem;color:var(--text-muted);margin:0;">
-        Keep your periscope raised to spot targets, but dive below 20m when destroyers lock on to minimize depth-charge damage.
-      </p>
-    `);
+    ScreenManager.go(SCREEN.INSTRUCTIONS, {
+      html: `
+        <div class="key-hints">
+          <div><kbd>A</kbd> <kbd>D</kbd> / <kbd>←</kbd> <kbd>→</kbd> Rotate Periscope</div>
+          <div><kbd>W</kbd> <kbd>S</kbd> / <kbd>↑</kbd> <kbd>↓</kbd> Raise / Dive</div>
+          <div><kbd>SPACE</kbd> / <kbd>CLICK</kbd> Fire Torpedo</div>
+          <div><kbd>E</kbd> Sonar Ping &nbsp;•&nbsp; <kbd>P</kbd> Pause</div>
+        </div>
+        <p style="font-size:0.84rem;color:var(--text-muted);margin:0;">
+          Keep your periscope raised to spot targets, but dive below 20m when destroyers lock on to minimize depth-charge damage.
+        </p>
+      `
+    });
   });
 
   btnSettings.addEventListener("click", () => {
-    showSubpanel(`
-      <div class="level-item">
-        <div class="level-meta">
-          <strong>PERISCOPE TURN SPEED</strong>
-          <span>Adjust horizontal sweep sensitivity</span>
+    ScreenManager.go(SCREEN.SETTINGS, {
+      html: `
+        <div class="level-item">
+          <div class="level-meta">
+            <strong>PERISCOPE TURN SPEED</strong>
+            <span>Adjust horizontal sweep sensitivity</span>
+          </div>
+          <button id="btn-sens" class="menu-btn" type="button">${turnSensitivity.toFixed(1)}x</button>
         </div>
-        <button id="btn-sens" class="menu-btn" type="button">${turnSensitivity.toFixed(1)}x</button>
-      </div>
-      <div class="level-item">
-        <div class="level-meta">
-          <strong>RESET PROGRESS</strong>
-          <span>Clear completed sectors &amp; unlocked levels</span>
+        <div class="level-item">
+          <div class="level-meta">
+            <strong>RESET PROGRESS</strong>
+            <span>Clear completed sectors &amp; unlocked levels</span>
+          </div>
+          <button id="btn-reset-prog" class="menu-btn" type="button">RESET</button>
         </div>
-        <button id="btn-reset-prog" class="menu-btn" type="button">RESET</button>
-      </div>
-    `);
+      `
+    });
     document.getElementById("btn-sens").addEventListener("click", (e) => {
       turnSensitivity = turnSensitivity >= 1.5 ? 0.75 : +(turnSensitivity + 0.25).toFixed(2);
       e.target.textContent = `${turnSensitivity.toFixed(1)}x`;
@@ -672,11 +707,10 @@
   });
 
   btnSubpanelBack.addEventListener("click", () => {
-    menuMain.classList.remove("hidden");
-    menuSubpanel.classList.add("hidden");
+    ScreenManager.go(SCREEN.TITLE);
   });
 
-  updateMenuStats();
+  ScreenManager.go(SCREEN.TITLE);
   syncSoundButtons();
   loadLevel(0);
   requestAnimationFrame(loop);
