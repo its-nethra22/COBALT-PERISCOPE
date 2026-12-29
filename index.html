@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>G0865: COBALT PERISCOPE</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="app">
+    <header class="top-bar">
+      <div class="brand">
+        <span class="badge">G0865</span>
+        <h1>COBALT PERISCOPE</h1>
+      </div>
+      <div class="controls-bar">
+        <button id="btn-mute" class="hud-btn" type="button" title="Toggle Audio (M)">AUDIO: ON</button>
+        <button id="btn-pause" class="hud-btn" type="button" title="Pause (P)">PAUSE</button>
+      </div>
+    </header>
+
+    <main class="stage-wrap">
+      <canvas id="game-canvas" width="960" height="600" aria-label="G0865 Cobalt Periscope Game Canvas"></canvas>
+
+      <div id="overlay" class="overlay">
+        <div class="overlay-card">
+          <p class="eyebrow">SUBMARINE TACTICAL COMMAND</p>
+          <h2 id="overlay-title">G0865: COBALT PERISCOPE</h2>
+          <p id="overlay-desc">
+            Sweep the 360° horizon, sink hostile surface vessels, and dive beneath the waves before enemy destroyers lock onto your periscope.
+          </p>
+          <div class="key-hints">
+            <div><kbd>A</kbd> <kbd>D</kbd> / <kbd>←</kbd> <kbd>→</kbd> Rotate Periscope</div>
+            <div><kbd>W</kbd> <kbd>S</kbd> / <kbd>↑</kbd> <kbd>↓</kbd> Raise / Dive</div>
+            <div><kbd>SPACE</kbd> / <kbd>CLICK</kbd> Fire Torpedo</div>
+            <div><kbd>E</kbd> Sonar Ping &nbsp;•&nbsp; <kbd>P</kbd> Pause</div>
+          </div>
+          <button id="btn-start" class="primary-btn" type="button">DIVE &amp; ENGAGE</button>
+        </div>
+      </div>
+    </main>
+
+    <footer class="bottom-bar">
+      <span>BEARING: <strong id="hud-bearing">000°</strong></span>
+      <span>DEPTH: <strong id="hud-depth">12m (PERISCOPE)</strong></span>
+      <span>TORPEDOES: <strong id="hud-torpedoes">4</strong></span>
+      <span>HULL: <strong id="hud-hull">100%</strong></span>
+      <span>SECTOR: <strong id="hud-level">1 / 5</strong></span>
+    </footer>
+  </div>
+
+  <script src="audio.js"></script>
+  <script src="levels.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>

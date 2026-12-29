@@ -1,0 +1,472 @@
+// Main application and Canvas 2D rendering loop for G0865: COBALT PERISCOPE
+(() => {
+  const canvas = document.getElementById("game-canvas");
+  const ctx = canvas.getContext("2d");
+
+  const overlay = document.getElementById("overlay");
+  const overlayTitle = document.getElementById("overlay-title");
+  const overlayDesc = document.getElementById("overlay-desc");
+  const btnStart = document.getElementById("btn-start");
+  const btnMute = document.getElementById("btn-mute");
+  const btnPause = document.getElementById("btn-pause");
+
+  const hudBearing = document.getElementById("hud-bearing");
+  const hudDepth = document.getElementById("hud-depth");
+  const hudTorpedoes = document.getElementById("hud-torpedoes");
+  const hudHull = document.getElementById("hud-hull");
+  const hudLevel = document.getElementById("hud-level");
+
+  const audio = new window.CobaltAudio();
+  const levels = window.COBALT_LEVELS;
+
+  const STATE = {
+    TITLE: "TITLE",
+    PLAYING: "PLAYING",
+    PAUSED: "PAUSED",
+    LEVEL_CLEAR: "LEVEL_CLEAR",
+    GAME_OVER: "GAME_OVER",
+    VICTORY: "VICTORY"
+  };
+
+  const keys = {};
+  let gameState = STATE.TITLE;
+  let currentLevelIndex = 0;
+  let lastTime = 0;
+
+  const player = {
+    bearing: 0, // 0..360 degrees
+    depth: 12,  // 12m = periscope, 35m = deep dive
+    targetDepth: 12,
+    hull: 100,
+    torpedoes: 6,
+    sonarTimer: 0,
+    sonarCooldown: 0,
+    detection: 0, // 0..100
+    reloadTimer: 0
+  };
+
+  let ships = [];
+  let torpedoes = [];
+  let depthCharges = [];
+  let particles = [];
+  let waveOffset = 0;
+
+  function normAngle(deg) {
+    return ((deg % 360) + 360) % 360;
+  }
+
+  function angleDiff(a, b) {
+    let d = normAngle(a - b);
+    if (d > 180) d -= 360;
+    return d;
+  }
+
+  function loadLevel(index) {
+    const lvl = levels[index];
+    currentLevelIndex = index;
+    player.bearing = 0;
+    player.depth = 12;
+    player.targetDepth = 12;
+    player.torpedoes = lvl.torpedoes;
+    player.sonarTimer = 0;
+    player.sonarCooldown = 0;
+    player.detection = 0;
+    player.reloadTimer = 0;
+
+    ships = lvl.ships.map((s, i) => ({
+      id: i,
+      type: s.type,
+      bearing: normAngle(s.bearing),
+      distance: s.distance, // 0.35..0.9
+      speed: s.speed,
+      hp: s.hp,
+      maxHp: s.hp,
+      alertTimer: 0,
+      attackCooldown: 2.5 + Math.random() * 2
+    }));
+
+    torpedoes = [];
+    depthCharges = [];
+    particles = [];
+    updateHUD();
+  }
+
+  function setOverlay(title, desc, btnText, visible = true) {
+    overlayTitle.textContent = title;
+    overlayDesc.textContent = desc;
+    btnStart.textContent = btnText;
+    overlay.classList.toggle("hidden", !visible);
+  }
+
+  function startGame() {
+    audio.ensureContext();
+    if (gameState === STATE.TITLE || gameState === STATE.GAME_OVER || gameState === STATE.VICTORY) {
+      player.hull = 100;
+      loadLevel(0);
+      gameState = STATE.PLAYING;
+      setOverlay("", "", "", false);
+    } else if (gameState === STATE.LEVEL_CLEAR) {
+      loadLevel(currentLevelIndex + 1);
+      gameState = STATE.PLAYING;
+      setOverlay("", "", "", false);
+    } else if (gameState === STATE.PAUSED) {
+      gameState = STATE.PLAYING;
+      setOverlay("", "", "", false);
+    }
+  }
+
+  function togglePause() {
+    if (gameState === STATE.PLAYING) {
+      gameState = STATE.PAUSED;
+      setOverlay("PAUSED", "Periscope locked. Press Resume or [P] to continue.", "RESUME", true);
+    } else if (gameState === STATE.PAUSED) {
+      gameState = STATE.PLAYING;
+      setOverlay("", "", "", false);
+    }
+  }
+
+  function fireTorpedo() {
+    if (gameState !== STATE.PLAYING) return;
+    if (player.torpedoes <= 0 || player.reloadTimer > 0) return;
+
+    player.torpedoes -= 1;
+    player.reloadTimer = 0.65;
+    torpedoes.push({
+      bearing: player.bearing,
+      distance: 0.12,
+      speed: 0.42
+    });
+    audio.playTorpedoLaunch();
+    updateHUD();
+  }
+
+  function triggerSonar() {
+    if (gameState !== STATE.PLAYING) return;
+    if (player.sonarCooldown > 0) return;
+    player.sonarTimer = 3.5;
+    player.sonarCooldown = 5.0;
+    player.detection = Math.min(100, player.detection + 22);
+    audio.playSonarPing();
+  }
+
+  function spawnExplosion(bearing, distance, count = 18) {
+    for (let i = 0; i < count; i++) {
+      particles.push({
+        bearing: bearing + (Math.random() - 0.5) * 6,
+        distance: distance + (Math.random() - 0.5) * 0.04,
+        vx: (Math.random() - 0.5) * 18,
+        vy: -Math.random() * 45 - 10,
+        life: 0.6 + Math.random() * 0.5,
+        maxLife: 1.1,
+        color: Math.random() > 0.35 ? "#ffb020" : "#38e8ff"
+      });
+    }
+  }
+
+  function update(dt) {
+    waveOffset += dt * 1.8;
+
+    if (gameState !== STATE.PLAYING) return;
+
+    // Controls
+    const turnSpeed = 58;
+    if (keys["KeyA"] || keys["ArrowLeft"]) player.bearing = normAngle(player.bearing - turnSpeed * dt);
+    if (keys["KeyD"] || keys["ArrowRight"]) player.bearing = normAngle(player.bearing + turnSpeed * dt);
+    if (keys["KeyW"] || keys["ArrowUp"]) player.targetDepth = 12;
+    if (keys["KeyS"] || keys["ArrowDown"]) player.targetDepth = 35;
+
+    player.depth += (player.targetDepth - player.depth) * Math.min(1, dt * 4.5);
+    if (player.reloadTimer > 0) player.reloadTimer -= dt;
+    if (player.sonarTimer > 0) player.sonarTimer -= dt;
+    if (player.sonarCooldown > 0) player.sonarCooldown -= dt;
+
+    const isPeriscopeDepth = player.depth < 18;
+    if (!isPeriscopeDepth) {
+      player.detection = Math.max(0, player.detection - 18 * dt);
+    } else {
+      player.detection = Math.max(0, player.detection - 4 * dt);
+    }
+
+    // Update ships
+    for (const ship of ships) {
+      ship.bearing = normAngle(ship.bearing + ship.speed * dt);
+      if (ship.type === "destroyer" || ship.type === "dreadnought") {
+        const diff = Math.abs(angleDiff(ship.bearing, player.bearing));
+        if (isPeriscopeDepth && diff < 28) {
+          player.detection = Math.min(100, player.detection + 14 * dt);
+        }
+        if (player.detection > 60) {
+          ship.attackCooldown -= dt;
+          if (ship.attackCooldown <= 0) {
+            ship.attackCooldown = 3.0;
+            depthCharges.push({ timer: 1.8 });
+          }
+        }
+      }
+    }
+
+    // Update torpedoes
+    for (let i = torpedoes.length - 1; i >= 0; i--) {
+      const t = torpedoes[i];
+      t.distance += t.speed * dt;
+      let hit = false;
+      for (let j = ships.length - 1; j >= 0; j--) {
+        const s = ships[j];
+        if (Math.abs(t.distance - s.distance) < 0.06 && Math.abs(angleDiff(t.bearing, s.bearing)) < 6.5) {
+          s.hp -= 1;
+          hit = true;
+          audio.playExplosion();
+          spawnExplosion(s.bearing, s.distance, 24);
+          if (s.hp <= 0) {
+            ships.splice(j, 1);
+          }
+          break;
+        }
+      }
+      if (hit || t.distance > 1.05) {
+        torpedoes.splice(i, 1);
+      }
+    }
+
+    // Update depth charges
+    for (let i = depthCharges.length - 1; i >= 0; i--) {
+      depthCharges[i].timer -= dt;
+      if (depthCharges[i].timer <= 0) {
+        depthCharges.splice(i, 1);
+        const dmg = player.depth > 25 ? 8 : 22;
+        player.hull = Math.max(0, player.hull - dmg);
+        audio.playHit();
+        if (player.hull <= 0) {
+          gameState = STATE.GAME_OVER;
+          setOverlay("HULL BREACHED", "G0865 was lost to enemy depth charges.", "RETRY MISSION", true);
+          return;
+        }
+      }
+    }
+
+    // Update particles
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.life -= dt;
+      p.bearing += p.vx * dt * 0.25;
+      if (p.life <= 0) particles.splice(i, 1);
+    }
+
+    // Check win/loss
+    if (ships.length === 0) {
+      if (currentLevelIndex + 1 < levels.length) {
+        gameState = STATE.LEVEL_CLEAR;
+        const nextLvl = levels[currentLevelIndex + 1];
+        setOverlay("SECTOR CLEARED", `${nextLvl.name}: ${nextLvl.brief}`, "NEXT SECTOR", true);
+      } else {
+        gameState = STATE.VICTORY;
+        setOverlay("MISSION ACCOMPLISHED", "All hostile fleets neutralized. The Cobalt Trench is secure.", "PLAY AGAIN", true);
+      }
+    } else if (player.torpedoes === 0 && torpedoes.length === 0) {
+      gameState = STATE.GAME_OVER;
+      setOverlay("OUT OF TORPEDOES", "No ordnance remaining to sink the remaining vessels.", "RETRY MISSION", true);
+    }
+
+    updateHUD();
+  }
+
+  function updateHUD() {
+    hudBearing.textContent = `${String(Math.round(player.bearing)).padStart(3, "0")}°`;
+    hudDepth.textContent = `${Math.round(player.depth)}m (${player.depth < 18 ? "PERISCOPE" : "DEEP"})`;
+    hudTorpedoes.textContent = String(player.torpedoes);
+    hudHull.textContent = `${Math.round(player.hull)}%`;
+    hudLevel.textContent = `${currentLevelIndex + 1} / ${levels.length}`;
+  }
+
+  function draw() {
+    const w = canvas.width;
+    const h = canvas.height;
+    const cx = w / 2;
+    const cy = h / 2;
+    const radius = Math.min(w, h) * 0.43;
+
+    ctx.clearRect(0, 0, w, h);
+
+    // Outer submarine hull background
+    ctx.fillStyle = "#030912";
+    ctx.fillRect(0, 0, w, h);
+
+    // Clip to circular periscope viewport
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+    ctx.clip();
+
+    const lvl = levels[currentLevelIndex] || levels[0];
+    const isSubmerged = player.depth > 20;
+
+    // Sky & Sea gradient
+    const skyGrad = ctx.createLinearGradient(0, cy - radius, 0, cy + radius);
+    if (isSubmerged) {
+      skyGrad.addColorStop(0, "#04182e");
+      skyGrad.addColorStop(1, "#020a16");
+    } else {
+      skyGrad.addColorStop(0, "#081e3a");
+      skyGrad.addColorStop(0.48, "#103a6b");
+      skyGrad.addColorStop(0.5, "#07213f");
+      skyGrad.addColorStop(1, "#030d1c");
+    }
+    ctx.fillStyle = skyGrad;
+    ctx.fillRect(cx - radius, cy - radius, radius * 2, radius * 2);
+
+    // Horizon waves
+    if (!isSubmerged) {
+      ctx.strokeStyle = "rgba(77, 163, 255, 0.28)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      for (let x = cx - radius; x <= cx + radius; x += 8) {
+        const y = cy + Math.sin((x + waveOffset * 40) * 0.03) * 3;
+        if (x === cx - radius) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    }
+
+    // Draw ships within 70-degree FOV
+    const fov = 70;
+    for (const ship of ships) {
+      const diff = angleDiff(ship.bearing, player.bearing);
+      if (Math.abs(diff) > fov / 2) continue;
+
+      const screenX = cx + (diff / (fov / 2)) * radius;
+      const scale = (1.15 - ship.distance) * 1.1;
+      const shipY = cy - 4 * scale;
+
+      const alpha = isSubmerged ? 0.15 : Math.min(1, lvl.visibility + (player.sonarTimer > 0 ? 0.5 : 0));
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.translate(screenX, shipY);
+      ctx.scale(scale, scale);
+
+      // Silhouette
+      ctx.fillStyle = ship.type === "dreadnought" ? "#ff4757" : ship.type === "destroyer" ? "#ffb020" : "#7da0c4";
+      ctx.beginPath();
+      ctx.moveTo(-36, 6);
+      ctx.lineTo(36, 6);
+      ctx.lineTo(28, -6);
+      ctx.lineTo(-28, -6);
+      ctx.closePath();
+      ctx.fill();
+
+      // Superstructure
+      ctx.fillRect(-10, -18, 20, 12);
+      if (ship.type === "dreadnought") {
+        ctx.fillRect(-22, -14, 10, 8);
+        ctx.fillRect(12, -14, 10, 8);
+      }
+      ctx.restore();
+    }
+
+    // Draw torpedoes
+    for (const t of torpedoes) {
+      const diff = angleDiff(t.bearing, player.bearing);
+      if (Math.abs(diff) > fov / 2) continue;
+      const sx = cx + (diff / (fov / 2)) * radius;
+      const sy = cy + (1 - t.distance) * radius * 0.65;
+      ctx.fillStyle = "#38e8ff";
+      ctx.beginPath();
+      ctx.arc(sx, sy, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Draw particles
+    for (const p of particles) {
+      const diff = angleDiff(p.bearing, player.bearing);
+      if (Math.abs(diff) > fov / 2) continue;
+      const sx = cx + (diff / (fov / 2)) * radius;
+      const sy = cy - 10 + p.vy * (1 - p.life / p.maxLife);
+      ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+      ctx.fillStyle = p.color;
+      ctx.fillRect(sx, sy, 4, 4);
+      ctx.globalAlpha = 1;
+    }
+
+    // Periscope reticle
+    ctx.strokeStyle = "rgba(56, 232, 255, 0.45)";
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(cx - radius, cy);
+    ctx.lineTo(cx + radius, cy);
+    ctx.moveTo(cx, cy - radius);
+    ctx.lineTo(cx, cy + radius);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(cx, cy, 32, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Sonar ring effect
+    if (player.sonarTimer > 0) {
+      const p = 1 - player.sonarTimer / 3.5;
+      ctx.strokeStyle = `rgba(56, 232, 255, ${1 - p})`;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius * p, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    ctx.restore();
+
+    // Periscope bezel
+    ctx.strokeStyle = "#1d6fe8";
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Detection warning bar
+    if (player.detection > 5) {
+      ctx.fillStyle = "rgba(255, 71, 87, 0.85)";
+      ctx.font = "bold 13px Consolas, monospace";
+      ctx.textAlign = "center";
+      ctx.fillText(`DETECTION: ${Math.round(player.detection)}%`, cx, cy + radius + 28);
+    }
+  }
+
+  function loop(timestamp) {
+    const dt = Math.min(0.05, (timestamp - lastTime) / 1000 || 0);
+    lastTime = timestamp;
+    update(dt);
+    draw();
+    requestAnimationFrame(loop);
+  }
+
+  // Event listeners
+  window.addEventListener("keydown", (e) => {
+    keys[e.code] = true;
+    if (e.code === "Space") {
+      e.preventDefault();
+      fireTorpedo();
+    } else if (e.code === "KeyE") {
+      triggerSonar();
+    } else if (e.code === "KeyP" || e.code === "Escape") {
+      togglePause();
+    } else if (e.code === "KeyM") {
+      const muted = audio.toggleMute();
+      btnMute.textContent = `AUDIO: ${muted ? "OFF" : "ON"}`;
+    }
+  });
+
+  window.addEventListener("keyup", (e) => {
+    keys[e.code] = false;
+  });
+
+  canvas.addEventListener("click", () => {
+    fireTorpedo();
+  });
+
+  btnStart.addEventListener("click", startGame);
+  btnPause.addEventListener("click", togglePause);
+  btnMute.addEventListener("click", () => {
+    const muted = audio.toggleMute();
+    btnMute.textContent = `AUDIO: ${muted ? "OFF" : "ON"}`;
+  });
+
+  loadLevel(0);
+  requestAnimationFrame(loop);
+})();
