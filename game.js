@@ -72,15 +72,29 @@
   let turnSensitivity = 1.0;
 
   const STORAGE_KEY = "cobalt_periscope_progress";
+  const SETTINGS_KEY = "cobalt_periscope_settings";
   let progress = {
     highestUnlocked: 0,
-    completed: []
+    completed: [],
+    bestMoves: {}
+  };
+  let settings = {
+    muted: false,
+    tremorShake: true,
+    onScreenControls: false,
+    turnSensitivity: 1.0
   };
 
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
     if (saved && typeof saved.highestUnlocked === "number" && Array.isArray(saved.completed)) {
-      progress = saved;
+      progress = { bestMoves: {}, ...saved };
+    }
+    const savedSettings = JSON.parse(localStorage.getItem(SETTINGS_KEY) || "null");
+    if (savedSettings && typeof savedSettings === "object") {
+      settings = { ...settings, ...savedSettings };
+      audio.muted = !!settings.muted;
+      turnSensitivity = settings.turnSensitivity || 1.0;
     }
   } catch {
     // Ignore storage errors
@@ -89,6 +103,14 @@
   function saveProgress() {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(progress));
+    } catch {
+      // Ignore storage errors
+    }
+  }
+
+  function saveSettings() {
+    try {
+      localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
     } catch {
       // Ignore storage errors
     }
@@ -421,7 +443,7 @@
         const interval = currentLevelIndex === 1 ? 14 : 10;
         tremorTimer = interval;
         tremorWarningTimer = 2.5;
-        shakeTimer = 0.45;
+        if (settings.tremorShake) shakeTimer = 0.45;
         const candidates = periscopeNodes.nodes.filter((n) => n.id !== "P1");
         if (candidates.length > 0) {
           const target = candidates[Math.floor(Math.random() * candidates.length)];
@@ -540,6 +562,11 @@
     if (ships.length === 0) {
       if (!progress.completed.includes(currentLevelIndex)) {
         progress.completed.push(currentLevelIndex);
+      }
+      const movesUsed = Math.max(0, maxMoves - movesRemaining);
+      const prevBest = progress.bestMoves[currentLevelIndex];
+      if (prevBest === undefined || movesUsed < prevBest) {
+        progress.bestMoves[currentLevelIndex] = movesUsed;
       }
       if (currentLevelIndex + 1 < levels.length && currentLevelIndex + 1 > progress.highestUnlocked) {
         progress.highestUnlocked = currentLevelIndex + 1;
@@ -896,6 +923,8 @@
   }, { passive: false });
 
   function syncSoundButtons() {
+    settings.muted = audio.muted;
+    saveSettings();
     const label = audio.muted ? "OFF" : "ON";
     btnMute.textContent = `AUDIO: ${label}`;
     btnMenuSound.textContent = `SOUND: ${label}`;
@@ -918,11 +947,13 @@
       const unlocked = idx <= progress.highestUnlocked;
       const done = progress.completed.includes(idx);
       const status = done ? "COMPLETED" : unlocked ? "UNLOCKED" : "LOCKED";
+      const best = progress.bestMoves[idx];
+      const bestText = best !== undefined ? ` • BEST: ${best} MOVES` : "";
       return `
         <div class="level-item ${unlocked ? "" : "locked"}">
           <div class="level-meta">
             <strong>${lvl.name}</strong>
-            <span>${status} • ${lvl.ships.length} TARGETS</span>
+            <span>${status} • ${lvl.ships.length} TARGETS${bestText}</span>
           </div>
           <button class="menu-btn" type="button" data-level="${idx}" ${unlocked ? "" : "disabled"}>
             ${unlocked ? "LAUNCH" : "LOCKED"}
@@ -960,6 +991,27 @@
       html: `
         <div class="level-item">
           <div class="level-meta">
+            <strong>SOUND EFFECTS</strong>
+            <span>Synthesized Web Audio effects</span>
+          </div>
+          <button id="btn-set-sound" class="menu-btn" type="button">${audio.muted ? "OFF" : "ON"}</button>
+        </div>
+        <div class="level-item">
+          <div class="level-meta">
+            <strong>TREMOR SHAKE</strong>
+            <span>Camera shake during magnetic tremors</span>
+          </div>
+          <button id="btn-set-shake" class="menu-btn" type="button">${settings.tremorShake ? "ON" : "OFF"}</button>
+        </div>
+        <div class="level-item">
+          <div class="level-meta">
+            <strong>ON-SCREEN CONTROLS</strong>
+            <span>Touch &amp; pointer D-pad overlay</span>
+          </div>
+          <button id="btn-set-touch" class="menu-btn" type="button">${settings.onScreenControls ? "ON" : "OFF"}</button>
+        </div>
+        <div class="level-item">
+          <div class="level-meta">
             <strong>PERISCOPE TURN SPEED</strong>
             <span>Adjust horizontal sweep sensitivity</span>
           </div>
@@ -968,18 +1020,35 @@
         <div class="level-item">
           <div class="level-meta">
             <strong>RESET PROGRESS</strong>
-            <span>Clear completed sectors &amp; unlocked levels</span>
+            <span>Clear completed sectors, best moves &amp; unlocked levels</span>
           </div>
           <button id="btn-reset-prog" class="menu-btn" type="button">RESET</button>
         </div>
       `
     });
+    document.getElementById("btn-set-sound").addEventListener("click", (e) => {
+      audio.toggleMute();
+      syncSoundButtons();
+      e.target.textContent = audio.muted ? "OFF" : "ON";
+    });
+    document.getElementById("btn-set-shake").addEventListener("click", (e) => {
+      settings.tremorShake = !settings.tremorShake;
+      saveSettings();
+      e.target.textContent = settings.tremorShake ? "ON" : "OFF";
+    });
+    document.getElementById("btn-set-touch").addEventListener("click", (e) => {
+      settings.onScreenControls = !settings.onScreenControls;
+      saveSettings();
+      e.target.textContent = settings.onScreenControls ? "ON" : "OFF";
+    });
     document.getElementById("btn-sens").addEventListener("click", (e) => {
       turnSensitivity = turnSensitivity >= 1.5 ? 0.75 : +(turnSensitivity + 0.25).toFixed(2);
+      settings.turnSensitivity = turnSensitivity;
+      saveSettings();
       e.target.textContent = `${turnSensitivity.toFixed(1)}x`;
     });
     document.getElementById("btn-reset-prog").addEventListener("click", () => {
-      progress = { highestUnlocked: 0, completed: [] };
+      progress = { highestUnlocked: 0, completed: [], bestMoves: {} };
       saveProgress();
       updateMenuStats();
     });
