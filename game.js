@@ -153,6 +153,22 @@
     maxMoves = lvl.moves || 24;
     movesRemaining = maxMoves;
 
+    if (lvl.grid) {
+      gridEngine.load(lvl.grid);
+      gridEngine.computeLayout(canvas.width, canvas.height, 32);
+    }
+    if (lvl.playerStart) {
+      gridPlayer.reset(lvl.playerStart.col, lvl.playerStart.row, lvl.playerStart.dir || "RIGHT");
+    }
+    if (lvl.nodes) {
+      periscopeNodes.load(lvl.nodes);
+    }
+    if (lvl.sentries) {
+      sentryManager.load(lvl.sentries);
+    } else {
+      sentryManager.load([]);
+    }
+
     ships = lvl.ships.map((s, i) => ({
       id: i,
       type: s.type,

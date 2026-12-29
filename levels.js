@@ -2,10 +2,29 @@
 window.COBALT_LEVELS = [
   {
     id: 1,
-    name: "SECTOR 01 — COBALT STRAIT",
-    brief: "Two supply freighters are crossing the strait. Sink them before they clear the sector.",
+    name: "SECTOR 01 — BEGINNER MINE",
+    brief: "Align P1 and P2 to power the hazard corridor, collect a sync pad if needed, and reach the exit.",
     visibility: 1.0,
     torpedoes: 6,
+    moves: 24,
+    playerStart: { col: 1, row: 5, dir: "RIGHT" },
+    grid: [
+      "#########",
+      "#P..P...#",
+      "#...~~~.#",
+      "#..S....#",
+      "#...~...#",
+      "#......E#",
+      "#########"
+    ],
+    nodes: [
+      { id: "P1", col: 1, row: 1, dir: "DOWN" },
+      { id: "P2", col: 4, row: 1, dir: "RIGHT" }
+    ],
+    sentries: [
+      { route: [{ col: 2, row: 3 }, { col: 2, row: 4 }], interval: 1.35 },
+      { route: [{ col: 6, row: 3 }, { col: 6, row: 4 }], interval: 1.35 }
+    ],
     ships: [
       { type: "freighter", bearing: 35, distance: 0.72, speed: 4.5, hp: 1 },
       { type: "freighter", bearing: 210, distance: 0.78, speed: -3.8, hp: 1 }
