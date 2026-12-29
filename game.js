@@ -51,6 +51,17 @@
   let particles = [];
   let waveOffset = 0;
 
+  // Ambient floating sci-fi particles for dark navy atmosphere
+  const ambientParticles = Array.from({ length: 48 }, () => ({
+    x: Math.random() * canvas.width,
+    y: Math.random() * canvas.height,
+    r: 0.8 + Math.random() * 1.8,
+    vx: (Math.random() - 0.5) * 14,
+    vy: -6 - Math.random() * 14,
+    alpha: 0.15 + Math.random() * 0.45,
+    cyan: Math.random() > 0.4
+  }));
+
   function normAngle(deg) {
     return ((deg % 360) + 360) % 360;
   }
@@ -165,6 +176,17 @@
 
   function update(dt) {
     waveOffset += dt * 1.8;
+
+    for (const ap of ambientParticles) {
+      ap.x += ap.vx * dt;
+      ap.y += ap.vy * dt;
+      if (ap.y < -10) {
+        ap.y = canvas.height + 10;
+        ap.x = Math.random() * canvas.width;
+      }
+      if (ap.x < -10) ap.x = canvas.width + 10;
+      if (ap.x > canvas.width + 10) ap.x = -10;
+    }
 
     if (gameState !== STATE.PLAYING) return;
 
@@ -287,9 +309,36 @@
 
     ctx.clearRect(0, 0, w, h);
 
-    // Outer submarine hull background
-    ctx.fillStyle = "#030912";
+    // Outer dark navy sci-fi background with subtle grid lines
+    const bgGrad = ctx.createRadialGradient(cx, cy, radius * 0.2, cx, cy, Math.max(w, h) * 0.75);
+    bgGrad.addColorStop(0, "#081c38");
+    bgGrad.addColorStop(1, "#020813");
+    ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, w, h);
+
+    ctx.strokeStyle = "rgba(56, 232, 255, 0.06)";
+    ctx.lineWidth = 1;
+    const gridSize = 36;
+    ctx.beginPath();
+    for (let gx = 0; gx <= w; gx += gridSize) {
+      ctx.moveTo(gx, 0);
+      ctx.lineTo(gx, h);
+    }
+    for (let gy = 0; gy <= h; gy += gridSize) {
+      ctx.moveTo(0, gy);
+      ctx.lineTo(w, gy);
+    }
+    ctx.stroke();
+
+    // Floating ambient particles
+    for (const ap of ambientParticles) {
+      ctx.fillStyle = ap.cyan
+        ? `rgba(56, 232, 255, ${ap.alpha})`
+        : `rgba(77, 163, 255, ${ap.alpha})`;
+      ctx.beginPath();
+      ctx.arc(ap.x, ap.y, ap.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
 
     // Clip to circular periscope viewport
     ctx.save();
@@ -412,12 +461,23 @@
 
     ctx.restore();
 
-    // Periscope bezel
+    // Periscope bezel with cyan glow and cobalt-blue highlight
+    ctx.save();
+    ctx.shadowColor = "rgba(56, 232, 255, 0.65)";
+    ctx.shadowBlur = 18;
     ctx.strokeStyle = "#1d6fe8";
     ctx.lineWidth = 6;
     ctx.beginPath();
     ctx.arc(cx, cy, radius, 0, Math.PI * 2);
     ctx.stroke();
+
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = "rgba(56, 232, 255, 0.75)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius + 5, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
 
     // Detection warning bar
     if (player.detection > 5) {

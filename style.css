@@ -20,7 +20,12 @@
 html,
 body {
   height: 100%;
-  background: radial-gradient(circle at 50% 25%, #0b1d36 0%, var(--bg-deep) 75%);
+  background-color: #030914;
+  background-image:
+    radial-gradient(circle at 50% 30%, rgba(29, 111, 232, 0.22) 0%, rgba(3, 9, 20, 0.92) 70%),
+    linear-gradient(rgba(56, 232, 255, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(56, 232, 255, 0.045) 1px, transparent 1px);
+  background-size: 100% 100%, 36px 36px, 36px 36px;
   color: var(--text-main);
   font-family: "Segoe UI", "Consolas", system-ui, -apple-system, sans-serif;
   overflow: hidden;
@@ -42,11 +47,12 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  background: rgba(8, 21, 38, 0.88);
-  border: 1px solid var(--border-subtle);
+  background: rgba(6, 16, 32, 0.88);
+  border: 1px solid rgba(56, 232, 255, 0.35);
   border-radius: 10px;
   padding: 8px 14px;
-  backdrop-filter: blur(8px);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 0 18px rgba(29, 111, 232, 0.22), inset 0 0 12px rgba(56, 232, 255, 0.06);
 }
 
 .brand {
@@ -103,11 +109,14 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #02070e;
-  border: 1px solid var(--border-subtle);
+  background: radial-gradient(circle at 50% 50%, #061529 0%, #020812 100%);
+  border: 1px solid rgba(56, 232, 255, 0.45);
   border-radius: 14px;
   overflow: hidden;
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65), inset 0 0 40px rgba(29, 111, 232, 0.12);
+  box-shadow:
+    0 20px 50px rgba(0, 0, 0, 0.72),
+    0 0 28px rgba(56, 232, 255, 0.16),
+    inset 0 0 48px rgba(29, 111, 232, 0.18);
 }
 
 #game-canvas {
