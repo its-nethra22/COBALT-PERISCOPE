@@ -174,26 +174,32 @@
             ctx.fill();
             ctx.restore();
           } else if (tile.type === TILE.SYNC) {
-            // Diamond sync pad
+            // Diamond sync pad (active vs spent)
             const d = s * 0.32;
             ctx.save();
-            ctx.shadowColor = "rgba(56, 232, 255, 0.5)";
-            ctx.shadowBlur = 8;
+            if (!tile.spent) {
+              ctx.shadowColor = "rgba(56, 232, 255, 0.5)";
+              ctx.shadowBlur = 8;
+            }
             ctx.beginPath();
             ctx.moveTo(cx, cy - d);
             ctx.lineTo(cx + d, cy);
             ctx.lineTo(cx, cy + d);
             ctx.lineTo(cx - d, cy);
             ctx.closePath();
-            ctx.fillStyle = "rgba(29, 111, 232, 0.35)";
+            ctx.fillStyle = tile.spent ? "rgba(15, 32, 56, 0.45)" : "rgba(29, 111, 232, 0.35)";
             ctx.fill();
-            ctx.strokeStyle = "#38e8ff";
-            ctx.lineWidth = 2;
+            if (tile.spent) ctx.setLineDash([3, 3]);
+            ctx.strokeStyle = tile.spent ? "#4a6583" : "#38e8ff";
+            ctx.lineWidth = tile.spent ? 1.5 : 2;
             ctx.stroke();
-            ctx.fillStyle = "#38e8ff";
-            ctx.beginPath();
-            ctx.arc(cx, cy, s * 0.07, 0, Math.PI * 2);
-            ctx.fill();
+            ctx.setLineDash([]);
+            if (!tile.spent) {
+              ctx.fillStyle = "#38e8ff";
+              ctx.beginPath();
+              ctx.arc(cx, cy, s * 0.07, 0, Math.PI * 2);
+              ctx.fill();
+            }
             ctx.restore();
           } else if (tile.type === TILE.REFLECTOR) {
             // Angled faceted crystal

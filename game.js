@@ -44,6 +44,7 @@
   const MOVE_COOLDOWN_TIME = 0.14;
   let maxMoves = 24;
   let movesRemaining = 24;
+  let floatingFeedbacks = [];
 
   const SCREEN = {
     TITLE: "TITLE",
@@ -159,6 +160,7 @@
     torpedoes = [];
     depthCharges = [];
     particles = [];
+    floatingFeedbacks = [];
     updateHUD();
   }
 
@@ -301,6 +303,18 @@
           movesRemaining = Math.max(0, movesRemaining - 1);
           updateHUD();
           const steppedTile = gridEngine.getTile(gridPlayer.col, gridPlayer.row);
+          if (steppedTile && steppedTile.type === window.COBALT_TILE.SYNC && !steppedTile.spent && periscopeNodes.isIlluminated(gridPlayer.col, gridPlayer.row)) {
+            steppedTile.spent = true;
+            movesRemaining = Math.min(maxMoves, movesRemaining + 1);
+            const pos = gridEngine.gridToScreen(gridPlayer.col, gridPlayer.row);
+            floatingFeedbacks.push({
+              text: "+1 MOVE",
+              x: pos.cx,
+              y: pos.cy - 12,
+              life: 1.0
+            });
+            updateHUD();
+          }
           if (steppedTile && steppedTile.type === window.COBALT_TILE.HAZARD && !periscopeNodes.isIlluminated(gridPlayer.col, gridPlayer.row)) {
             audio.playHit();
             ScreenManager.go(SCREEN.FAILURE, {
@@ -408,6 +422,13 @@
       p.life -= dt;
       p.bearing += p.vx * dt * 0.25;
       if (p.life <= 0) particles.splice(i, 1);
+    }
+
+    for (let i = floatingFeedbacks.length - 1; i >= 0; i--) {
+      const fb = floatingFeedbacks[i];
+      fb.life -= dt;
+      fb.y -= 28 * dt;
+      if (fb.life <= 0) floatingFeedbacks.splice(i, 1);
     }
 
     // Check win/loss
@@ -654,6 +675,17 @@
       ctx.font = "bold 13px Consolas, monospace";
       ctx.textAlign = "center";
       ctx.fillText(`DETECTION: ${Math.round(player.detection)}%`, cx, cy + radius + 28);
+    }
+
+    // Floating +1 MOVE feedback
+    for (const fb of floatingFeedbacks) {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, fb.life);
+      ctx.fillStyle = "#38e8ff";
+      ctx.font = "bold 14px Consolas, monospace";
+      ctx.textAlign = "center";
+      ctx.fillText(fb.text, fb.x, fb.y);
+      ctx.restore();
     }
   }
 
