@@ -357,6 +357,9 @@
   };
   const DIR_ORDER = ["UP", "RIGHT", "DOWN", "LEFT"];
 
+  const REFLECT_SLASH = { RIGHT: "UP", UP: "RIGHT", LEFT: "DOWN", DOWN: "LEFT" };
+  const REFLECT_BACKSLASH = { RIGHT: "DOWN", DOWN: "RIGHT", LEFT: "UP", UP: "LEFT" };
+
   class CobaltPeriscopeNodes {
     constructor(defs = []) {
       this.nodes = [];
@@ -414,24 +417,24 @@
 
       this.illuminatedTiles.add(`${p1.col},${p1.row}`);
       const visited = new Set();
-      let current = p1;
+      let origin = { col: p1.col, row: p1.row, dir: p1.dir, id: p1.id };
 
-      while (current) {
-        const key = `${current.id}:${current.dir}`;
+      while (origin) {
+        const key = `${origin.col},${origin.row}:${origin.dir}`;
         if (visited.has(key)) break;
         visited.add(key);
 
-        const vec = DIR_VEC[current.dir];
-        let c = current.col + vec.dx;
-        let r = current.row + vec.dy;
-        let nextNode = null;
+        const vec = DIR_VEC[origin.dir];
+        let c = origin.col + vec.dx;
+        let r = origin.row + vec.dy;
+        let nextOrigin = null;
 
         while (true) {
           const tile = grid.getTile(c, r);
           if (!tile || tile.type === TILE.WALL) {
             this.beams.push({
-              fromCol: current.col,
-              fromRow: current.row,
+              fromCol: origin.col,
+              fromRow: origin.row,
               toCol: c - vec.dx,
               toRow: r - vec.dy
             });
@@ -440,19 +443,31 @@
 
           this.illuminatedTiles.add(`${c},${r}`);
 
-          const hitNode = this.nodes.find((n) => n.col === c && n.row === r && n.id !== current.id);
+          if (tile.type === TILE.REFLECTOR) {
+            const newDir = (tile.angle === -45 ? REFLECT_BACKSLASH : REFLECT_SLASH)[origin.dir];
+            this.beams.push({
+              fromCol: origin.col,
+              fromRow: origin.row,
+              toCol: c,
+              toRow: r
+            });
+            nextOrigin = { col: c, row: r, dir: newDir, id: `REF:${c},${r}` };
+            break;
+          }
+
+          const hitNode = this.nodes.find((n) => n.col === c && n.row === r && n.id !== origin.id);
           if (hitNode) {
             const hitVec = DIR_VEC[hitNode.dir];
             const isOpposite = hitVec.dx === -vec.dx && hitVec.dy === -vec.dy;
             this.beams.push({
-              fromCol: current.col,
-              fromRow: current.row,
+              fromCol: origin.col,
+              fromRow: origin.row,
               toCol: hitNode.col,
               toRow: hitNode.row
             });
             if (!isOpposite) {
               hitNode.active = true;
-              nextNode = hitNode;
+              nextOrigin = { col: hitNode.col, row: hitNode.row, dir: hitNode.dir, id: hitNode.id };
             }
             break;
           }
@@ -461,7 +476,7 @@
           r += vec.dy;
         }
 
-        current = nextNode;
+        origin = nextOrigin;
       }
 
       return this.beams;
